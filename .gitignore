@@ -1,0 +1,15 @@
+# Dependencies (a linked local checkout has none, a packed install may)
+node_modules/
+
+# A live payload written by test/host-live.mjs carries real account figures.
+test/live-payload.json
+
+# Logs and editor/OS noise
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local scratch
+*.tmp
+*.bak

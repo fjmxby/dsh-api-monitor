@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="API balance monitor">
+  <rect x="1" y="1" width="34" height="34" rx="9" fill="#1f6feb"/>
+  <path d="M7.4 25.4a11.2 11.2 0 0 1 21.2 0" fill="none" stroke="#cfe3ff" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M18 25.4 L25.4 18" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="18" cy="25.4" r="2.6" fill="#ffffff"/>
+  <circle cx="18" cy="25.4" r="1.1" fill="#1f6feb"/>
+</svg>

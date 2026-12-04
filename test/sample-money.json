@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "fetchedAt": 1796053000000,
+  "refreshSeconds": 60,
+  "provider": {
+    "id": "deepseek-official",
+    "label": "DeepSeek API",
+    "shape": "money",
+    "source": "pinned",
+    "modelProvider": "opencodego",
+    "custom": false
+  },
+  "available": [
+    { "id": "opencodego", "label": "OpenCode Zen Go", "shape": "windows" },
+    { "id": "deepseek-official", "label": "DeepSeek API", "shape": "money" }
+  ],
+  "balance": {
+    "shape": "money",
+    "isAvailable": true,
+    "wallets": [
+      { "currency": "CNY", "total": "13.79", "granted": "5.00", "toppedUp": "8.79" },
+      { "currency": "USD", "total": "0.00", "granted": "0.00", "toppedUp": "0.00" }
+    ]
+  },
+  "spend": {
+    "currency": "CNY",
+    "today": 1.24,
+    "last7d": 8.42,
+    "lastHour": 0.32,
+    "hourly": [0, 0.05, 0, 0.12, 0, 0, 0.4, 0.22, 0, 0, 0.08, 0, 0, 0.31, 0.18, 0, 0, 0.06, 0, 0.12, 0.32, 0, 0.05, 0.11],
+    "daily": [1.1, 2.3, 0.9, 1.4, 1.2, 2.1, 1.24]
+  },
+  "windowsTrend": null,
+  "tokens": {
+    "input": 91000,
+    "output": 20300,
+    "cacheRead": 640000,
+    "cacheWrite": 8000,
+    "total": 759300,
+    "sessions": 2,
+    "partial": false
+  },
+  "history": { "samples": 40, "spanHours": 6.5 },
+  "error": null
+}

@@ -1,0 +1,7 @@
+# Keep the checkout LF everywhere; the sources are authored with LF.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
