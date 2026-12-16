@@ -14,9 +14,10 @@ The Session header gains a small pill with a state dot and one figure:
   row fell back to another account you hold;
 - `—` when the value cannot be read, with the reason in the tooltip.
 
-Click the pill to open the right-side Session panel — the same panel that hosts
-Environment and the Context card — and bring the balance section into view. The
-section can be collapsed, dragged, and reordered like the others:
+Click the pill to open the right-side Session panel in focus mode: only the
+balance section is shown, and the Environment and Context sections keep their
+state in the background. Click the pill again to retract the panel. The section
+can also be collapsed, dragged, and reordered like the others:
 
 - **Balance / 额度使用** — total, plus the topped-up and granted split for each
   currency the account holds. Quota-window providers show one bar per window

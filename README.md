@@ -13,10 +13,11 @@ The Session header gains a small pill with one figure:
   back to another account you hold;
 - `—` when no figure can be read, with the reason in the tooltip.
 
-Click it to open the right-side Session panel (the same panel that hosts
-Environment and the Context card) and bring the balance section into view. The
-section sits in that panel's roll-up list, can be collapsed or dragged like the
-others, and stays beside the conversation:
+Click it to open the right-side Session panel in focus mode: only the balance
+section is shown, while the Environment and Context sections keep their own
+state and are hidden for this view. Click the pill again to retract the panel.
+The section also sits in that panel's roll-up list, so it can be collapsed,
+dragged, and reordered like the others when the panel is opened normally:
 
 - **Balance** — total plus the topped-up / granted split per currency, or one
   bar per quota window with the consumed percent and a reset time carrying its
@@ -164,7 +165,8 @@ payload, never a secret. See [`test/README.md`](test/README.md).
 
 在会话头部显示**你正在聊的这个模型**所用 API 的余额与用量：钱包类服务商显示金额，
 额度窗口类显示“5h 已用 x%”，读不到就显示 `—` 并在提示里写明原因，绝不显示 0。
-点开面板可以看充值/赠送拆分、今日与近 7 天消耗、24 小时曲线、额度窗口重置时间，
+点胶囊只展开余额这一栏（其他分栏保持原状态，不被拉出来），再点一次把侧面板收回；
+面板里可以看充值/赠送拆分、今日与近 7 天消耗、24 小时曲线、额度窗口重置时间，
 以及本会话和今日的 token 用量。
 
 安装：`插件 → 添加插件`，填仓库地址（`https://github.com/fjmxby/dsh-api-monitor`）

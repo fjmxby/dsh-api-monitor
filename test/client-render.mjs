@@ -15,32 +15,76 @@ import { readFileSync } from 'node:fs'
 const payload = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 const lang = process.env.RENDER_LANG || 'en'
 
-globalThis.document = {
-  documentElement: { lang },
-  visibilityState: 'visible',
-  addEventListener() {},
-  removeEventListener() {},
-  // Session-panel toggle stub: the pill opens the panel through its own
-  // header toggle, identified by the Session id.
-  getElementById(id) {
-    if (id !== 'dsh-session-panel-toggle-s1') return null
-    return {
-      getAttribute(name) {
-        return name === 'aria-expanded' ? String(panelOpen) : null
-      },
-      click() {
-        toggleClicks += 1
-        panelOpen = true
-      },
-    }
-  },
-  querySelector(selector) {
-    return selector.includes('dsh-api-monitor') ? { scrollIntoView() { scrolled = true } } : null
-  },
-}
 let panelOpen = false
 let toggleClicks = 0
 let scrolled = false
+let sectionCollapsed = false
+let sectionClicks = 0
+let detailFocusActive = false
+let focusStyles = 0
+
+const panelToggleNode = {
+  getAttribute(name) {
+    return name === 'aria-expanded' ? String(panelOpen) : null
+  },
+  click() {
+    toggleClicks += 1
+    panelOpen = !panelOpen
+  },
+}
+const sectionCollapseButton = {
+  getAttribute(name) {
+    return name === 'aria-expanded' ? String(!sectionCollapsed) : null
+  },
+  click() {
+    sectionClicks += 1
+    sectionCollapsed = !sectionCollapsed
+  },
+}
+const sectionNode = {
+  querySelector(selector) {
+    return selector === '[data-section-collapse]' ? sectionCollapseButton : null
+  },
+  scrollIntoView() {
+    scrolled = true
+  },
+}
+globalThis.document = {
+  documentElement: {
+    lang,
+    setAttribute(name) {
+      if (name === 'data-dsh-api-monitor-focus') detailFocusActive = true
+    },
+    removeAttribute(name) {
+      if (name === 'data-dsh-api-monitor-focus') detailFocusActive = false
+    },
+  },
+  head: {
+    appendChild() {
+      focusStyles += 1
+    },
+  },
+  visibilityState: 'visible',
+  addEventListener() {},
+  removeEventListener() {},
+  createElement(tag) {
+    return {
+      tagName: tag,
+      textContent: '',
+      isConnected: true,
+      remove() {
+        focusStyles = 0
+      },
+    }
+  },
+  getElementById(id) {
+    return id === 'dsh-session-panel-toggle-s1' ? panelToggleNode : null
+  },
+  querySelector(selector) {
+    if (selector === '[data-session-panel-section="dsh-api-monitor"]') return panelOpen ? sectionNode : null
+    return null
+  },
+}
 globalThis.window = { __ModuleLoader__: { load() {} } }
 
 let routeCalls = 0
@@ -211,7 +255,19 @@ pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 150))
 if (toggleClicks !== 1) throw new Error('the pill click did not open the Session panel')
 if (!scrolled) throw new Error('the pill click did not reveal the balance section')
-console.log(`[${lang}] pill opens the Session panel section: ok`)
+if (!detailFocusActive || focusStyles !== 1) throw new Error('the pill did not enter focus-only mode')
+if (sectionClicks !== 0) throw new Error('opening the pill changed another section')
+console.log(`[${lang}] pill opens only the balance section: ok`)
+
+// ---- 2b) a second pill click retracts the panel; a third reopens it
+pill.props.onClick()
+if (panelOpen || toggleClicks !== 2) throw new Error('the second pill click did not retract the Session panel')
+if (detailFocusActive || focusStyles !== 0) throw new Error('focus mode outlived the retracted panel')
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || toggleClicks !== 3) throw new Error('the third pill click did not reopen the Session panel')
+if (!detailFocusActive) throw new Error('the reopened panel did not return to focus-only mode')
+console.log(`[${lang}] pill toggles the panel: ok`)
 
 // ---- 3) the section body renders the detail panel
 const open = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })

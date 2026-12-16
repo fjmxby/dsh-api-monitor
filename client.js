@@ -23,6 +23,10 @@ window.__ModuleLoader__.load({
 
     const SNAPSHOT_URL = '/plugins/dsh-api-monitor/snapshot'
     const LOCALE_NAMESPACE = 'dsh-api-monitor'
+    /** Session-panel section owned by this plugin. */
+    const DETAIL_SECTION_ID = 'dsh-api-monitor'
+    const DETAIL_SECTION_SELECTOR = `[data-session-panel-section="${DETAIL_SECTION_ID}"]`
+    const DETAIL_FOCUS_ATTR = 'data-dsh-api-monitor-focus'
     /** Right-sidebar tab type (legacy placement) and implementation id (slot key). */
     const TAB_KIND = 'api-balance-monitor'
     const TAB_ID = 'dsh-api-monitor'
@@ -172,6 +176,9 @@ window.__ModuleLoader__.load({
     let activeRequest
     /** The Session this page follows; switching models re-reads its account. */
     let activeSession
+    /** Focus-only panel mode currently hiding the other Session-panel sections. */
+    let detailFocus = false
+    let detailFocusStyle
     /** The right-sidebar service adopted at activation; a saved sidebar tab still opens. */
     let sidebarRight
 
@@ -259,24 +266,96 @@ window.__ModuleLoader__.load({
       return poller
     }
 
+    function detailPanelToggle(sessionId) {
+      return document.getElementById(`dsh-session-panel-toggle-${sessionId}`)
+    }
+
+    function detailSection() {
+      return document.querySelector(DETAIL_SECTION_SELECTOR)
+    }
+
+    function detailCollapseButton() {
+      const section = detailSection()
+      return section === null ? null : section.querySelector('[data-section-collapse]')
+    }
+
     /**
-     * Open the Session panel (the right-side panel that hosts Environment and
-     * Context) when closed, then bring this section into view. The panel owns
-     * its toggle; its element id is derived from the Session id.
+     * While the pill is the thing showing the panel, hide the other
+     * Session-panel sections (Environment, Context, …) with a host-owned CSS
+     * attribute. Their state is untouched: removing the attribute brings them
+     * back exactly as they were.
+     */
+    function setDetailFocus(on) {
+      if (typeof document === 'undefined' || document.documentElement === undefined) return
+      detailFocus = on
+      if (on) {
+        if (detailFocusStyle === undefined || detailFocusStyle.isConnected === false) {
+          const style = document.createElement('style')
+          style.textContent =
+            `html[${DETAIL_FOCUS_ATTR}] [data-session-panel-section]:not([data-session-panel-section="${DETAIL_SECTION_ID}"])` +
+            ' { display: none !important; }'
+          document.head?.appendChild?.(style)
+          detailFocusStyle = style
+        }
+        document.documentElement.setAttribute(DETAIL_FOCUS_ATTR, '')
+      } else {
+        document.documentElement.removeAttribute(DETAIL_FOCUS_ATTR)
+        if (detailFocusStyle !== undefined) {
+          detailFocusStyle.remove?.()
+          detailFocusStyle = undefined
+        }
+      }
+    }
+
+    /**
+     * The pill toggles only this plugin's own view:
+     *   - panel closed → open it in focus mode (only the balance section);
+     *   - panel open with this section expanded → retract the panel again;
+     *   - panel open with this section collapsed → expand just this section.
+     *
+     * Opening in focus mode uses CSS to hide the sibling sections rather than
+     * clicking their controls, so Environment and Context keep their state.
      */
     function openDetail(sessionId) {
       if (typeof document === 'undefined' || typeof sessionId !== 'string' || sessionId.length === 0) return
-      const reveal = () => {
-        const section = document.querySelector('[data-session-panel-section="dsh-api-monitor"]')
-        section?.scrollIntoView?.({ block: 'nearest' })
-      }
-      const toggle = document.getElementById(`dsh-session-panel-toggle-${sessionId}`)
-      if (toggle !== null && toggle.getAttribute('aria-expanded') !== 'true') {
+      const toggle = detailPanelToggle(sessionId)
+      const isOpen = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
+      const button = detailCollapseButton()
+      const oursExpanded = button !== null && button.getAttribute('aria-expanded') === 'true'
+
+      // The pill's second press retracts the panel it opened. Collapsing only
+      // the section would leave the shared Session panel sitting on screen.
+      if (isOpen && oursExpanded) {
+        setDetailFocus(false)
         toggle.click()
-        setTimeout(reveal, 120)
-      } else {
-        reveal()
+        return
       }
+
+      const show = () => {
+        const current = detailCollapseButton()
+        if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
+        setDetailFocus(true)
+        detailSection()?.scrollIntoView?.({ block: 'nearest' })
+      }
+
+      if (isOpen) {
+        show()
+        return
+      }
+      if (toggle === null) return
+      toggle.click()
+      // The panel mounts asynchronously after its toggle changes; wait briefly
+      // for this section before switching to focus mode.
+      let tries = 0
+      const waitForSection = () => {
+        if (detailSection() !== null) {
+          show()
+          return
+        }
+        tries += 1
+        if (tries < 20) setTimeout(waitForSection, 40)
+      }
+      setTimeout(waitForSection, 0)
     }
 
     // ------------------------------------------------------- formatting
@@ -1046,6 +1125,25 @@ window.__ModuleLoader__.load({
         }
 
         ctx.effect(() => startPolling(), 'dsh-api-monitor: polling')
+
+        // If the reader closes the Session panel another way (its own toggle,
+        // Escape, switching views), lift focus mode and its injected stylesheet
+        // so a normal panel open shows every section again.
+        ctx.effect(() => {
+          if (typeof document === 'undefined') return
+          const onClick = () => {
+            setTimeout(() => {
+              if (!detailFocus) return
+              const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
+              if (toggle === null || toggle.getAttribute('aria-expanded') !== 'true') setDetailFocus(false)
+            }, 0)
+          }
+          document.addEventListener('click', onClick, true)
+          return () => {
+            document.removeEventListener('click', onClick, true)
+            if (detailFocus) setDetailFocus(false)
+          }
+        }, 'dsh-api-monitor: panel focus')
 
         // Keep the right-sidebar tab working too: earlier versions opened the
         // detail there, and a saved layout may still carry that tab. A restored
