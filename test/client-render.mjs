@@ -30,6 +30,9 @@ const panelToggleNode = {
   getAttribute(name) {
     return name === 'aria-expanded' ? String(panelOpen) : null
   },
+  closest(selector) {
+    return selector === '[id^="dsh-session-panel-toggle-"]' ? panelToggleNode : null
+  },
   click() {
     toggleClicks += 1
     panelOpen = !panelOpen
@@ -124,6 +127,13 @@ function dispatchClick(target) {
   }
   for (const handler of [...clickHandlers]) handler(event)
   return event
+}
+
+function userClickPanelToggle() {
+  // In the app the document-level capture listener runs before React's click
+  // handler; mirror that order so the open-panel estimate stays in step.
+  dispatchClick(panelToggleNode)
+  panelToggleNode.click()
 }
 globalThis.window = { __ModuleLoader__: { load() {} } }
 
@@ -312,7 +322,7 @@ if (focusStyles !== 1) throw new Error('the visibility stylesheet was removed wi
 console.log(`[${lang}] pill retracts without flashing the Context card: ok`)
 
 // ---- 2c) the panel's own toggle shows Context alone; the pill adds ours; the pill again hides only ours
-panelToggleNode.click()
+userClickPanelToggle()
 if (!panelOpen) throw new Error('the panel toggle did not open the panel')
 if (detailOpenActive) throw new Error('opening the panel by itself showed the balance section before its pill was clicked')
 pill.props.onClick()
@@ -325,7 +335,7 @@ if (!panelOpen) throw new Error('turning the balance section off closed the pane
 console.log(`[${lang}] two independent switches share one panel: ok`)
 
 // ---- 2d) in the solo view, clicking Context's title brings Context in beside ours
-panelToggleNode.click()
+userClickPanelToggle()
 if (panelOpen) throw new Error('the test could not close the panel again')
 pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 150))
@@ -339,6 +349,25 @@ if (!detailOpenActive) throw new Error('the balance section vanished when Contex
 pill.props.onClick()
 if (detailOpenActive || !panelOpen) throw new Error('with both open, the pill should hide only the balance section')
 console.log(`[${lang}] Context header opens both without collapsing: ok`)
+
+// ---- 2e) rapid presses: toggle parity holds and stale close timers cannot leak Context
+userClickPanelToggle()
+if (panelOpen) throw new Error('the test could not close the panel before the rapid-press checks')
+for (let i = 0; i < 4; i += 1) pill.props.onClick()
+if (panelOpen) throw new Error('four rapid pill presses should end with the panel closed')
+if (detailOpenActive) throw new Error('four rapid pill presses left the balance section switched on')
+if (!detailFocusActive) throw new Error('focus mode lifted before the rapid close transition finished')
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (detailFocusActive) throw new Error('focus mode outlived the rapid close transition')
+for (let i = 0; i < 3; i += 1) pill.props.onClick()
+if (!panelOpen) throw new Error('three rapid pill presses should end with the panel open')
+if (!detailOpenActive || !detailFocusActive) throw new Error('three rapid pill presses should land in the solo view')
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (!detailFocusActive) throw new Error('a stale close timer lifted focus after a rapid reopen')
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (panelOpen || detailOpenActive || detailFocusActive) throw new Error('the rapid-press sequence did not finish in the closed state')
+console.log(`[${lang}] rapid presses keep toggling in parity and never leak Context: ok`)
 
 // ---- 3) the section body renders the detail panel
 const open = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })

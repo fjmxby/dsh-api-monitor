@@ -187,6 +187,16 @@ window.__ModuleLoader__.load({
     let detailFocusStyle
     /** Keep focus through the panel's close transition so Context cannot flash. */
     let detailClosingUntil = 0
+    /**
+     * Our own view of whether the Session panel is open. `aria-expanded` only
+     * changes after React renders, so rapid pill presses must not branch on it:
+     * every programmatic toggle updates this estimate immediately.
+     */
+    let detailPanelOpen = null
+    /** Invalidates the close timer and mount poll left by an earlier press. */
+    let detailVersion = 0
+    /** True while our code calls the panel toggle (so the click listener knows). */
+    let detailSelfClick = false
     /** The right-sidebar service adopted at activation; a saved sidebar tab still opens. */
     let sidebarRight
 
@@ -345,18 +355,40 @@ window.__ModuleLoader__.load({
       if (typeof document === 'undefined' || typeof sessionId !== 'string' || sessionId.length === 0) return
       ensureDetailStyle()
       const toggle = detailPanelToggle(sessionId)
-      const isOpen = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
+      if (toggle === null) return
+      // Only trust aria-expanded before our first press; after that the
+      // estimate is updated synchronously on every press, even when React has
+      // not painted the previous state yet.
+      if (detailPanelOpen === null) detailPanelOpen = toggle.getAttribute('aria-expanded') === 'true'
+      const isOpen = detailPanelOpen
       const button = detailCollapseButton()
       const oursExpanded = button !== null && button.getAttribute('aria-expanded') === 'true'
 
-      if (isOpen && detailOpen && oursExpanded) {
+      // A press invalidates timers and mount polls left by earlier presses.
+      detailVersion += 1
+      const version = detailVersion
+
+      if (isOpen && detailOpen) {
+        if (button !== null && !oursExpanded) {
+          // The reader collapsed our section by its own title; put it back
+          // instead of treating the press as "close".
+          button.click()
+          detailSection()?.scrollIntoView?.({ block: 'nearest' })
+          return
+        }
         if (detailFocus) {
           // Close the panel first, then lift focus only after its transition.
           setDetailOpen(false)
+          detailPanelOpen = false
           detailClosingUntil = Date.now() + DETAIL_CLOSE_MS
-          toggle.click()
+          detailSelfClick = true
+          try {
+            toggle.click()
+          } finally {
+            detailSelfClick = false
+          }
           setTimeout(() => {
-            if (Date.now() >= detailClosingUntil) setDetailFocus(false)
+            if (version === detailVersion) setDetailFocus(false)
           }, DETAIL_CLOSE_MS)
         } else {
           // Context stays open; only our own section is switched off.
@@ -368,20 +400,27 @@ window.__ModuleLoader__.load({
       if (isOpen) {
         // The Context view was already open: show ours alongside it.
         setDetailOpen(true)
-        const current = detailCollapseButton()
-        if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
+        if (button !== null && !oursExpanded) button.click()
         detailSection()?.scrollIntoView?.({ block: 'nearest' })
         return
       }
 
-      if (toggle === null) return
+      // Opening from a closed panel: a previous close transition is obsolete.
+      detailClosingUntil = 0
       setDetailOpen(true)
       setDetailFocus(true)
-      toggle.click()
+      detailPanelOpen = true
+      detailSelfClick = true
+      try {
+        toggle.click()
+      } finally {
+        detailSelfClick = false
+      }
       // The panel mounts asynchronously after its toggle changes; wait briefly
       // for this section before scrolling it into view.
       let tries = 0
       const waitForSection = () => {
+        if (version !== detailVersion) return
         if (detailSection() !== null) {
           const current = detailCollapseButton()
           if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
@@ -1173,6 +1212,7 @@ window.__ModuleLoader__.load({
             if (Date.now() < detailClosingUntil) return
             const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
             const open = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
+            detailPanelOpen = open
             if (!open || detailSection() === null) {
               if (detailFocus) setDetailFocus(false)
               if (detailOpen) setDetailOpen(false)
@@ -1180,20 +1220,44 @@ window.__ModuleLoader__.load({
           }
           const onClick = (event) => {
             const target = event?.target
-            if (detailFocus && target !== null && target !== undefined && typeof target.closest === 'function') {
-              const collapse = target.closest('[data-section-collapse]')
-              const owner = collapse === null ? null : collapse.closest('[data-session-panel-section]')
-              const id = owner === null ? null : owner.getAttribute('data-session-panel-section')
-              if (id !== null && id !== DETAIL_SECTION_ID) {
-                // The reader asked for another section while ours was alone.
-                // Leave an already-expanded Context expanded (prevent the same
-                // click from collapsing it); a collapsed one expands normally.
-                const wasExpanded = collapse.getAttribute('aria-expanded') === 'true'
-                setDetailFocus(false)
-                if (wasExpanded && typeof event.preventDefault === 'function') {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  event.stopImmediatePropagation?.()
+            if (target !== null && target !== undefined && typeof target.closest === 'function') {
+              if (detailFocus) {
+                const collapse = target.closest('[data-section-collapse]')
+                const owner = collapse === null ? null : collapse.closest('[data-session-panel-section]')
+                const id = owner === null ? null : owner.getAttribute('data-session-panel-section')
+                if (id !== null && id !== DETAIL_SECTION_ID) {
+                  // The reader asked for another section while ours was alone.
+                  // Leave an already-expanded Context expanded (prevent the same
+                  // click from collapsing it); a collapsed one expands normally.
+                  const wasExpanded = collapse.getAttribute('aria-expanded') === 'true'
+                  setDetailFocus(false)
+                  if (wasExpanded && typeof event.preventDefault === 'function') {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    event.stopImmediatePropagation?.()
+                  }
+                }
+              }
+              if (!detailSelfClick) {
+                const toggleHit = target.closest('[id^="dsh-session-panel-toggle-"]')
+                if (toggleHit !== null) {
+                  // The panel's own toggle will flip its state immediately in
+                  // the store, while aria-expanded repaints a tick later. Keep
+                  // our estimate ahead of that repaint so a quick pill press
+                  // right after does not read the stale attribute.
+                  const wasOpen = toggleHit.getAttribute('aria-expanded') === 'true'
+                  detailPanelOpen = !wasOpen
+                  if (detailFocus && wasOpen) {
+                    // Solo panel closed from its own toggle: keep Context
+                    // hidden through the transition before lifting focus.
+                    detailClosingUntil = Date.now() + DETAIL_CLOSE_MS
+                    const version = ++detailVersion
+                    setTimeout(() => {
+                      if (version !== detailVersion) return
+                      setDetailFocus(false)
+                      setDetailOpen(false)
+                    }, DETAIL_CLOSE_MS)
+                  }
                 }
               }
             }
@@ -1204,6 +1268,8 @@ window.__ModuleLoader__.load({
             document.removeEventListener('click', onClick, true)
             setDetailFocus(false)
             setDetailOpen(false)
+            detailPanelOpen = null
+            detailVersion += 1
             detailFocusStyle?.remove?.()
             detailFocusStyle = undefined
           }

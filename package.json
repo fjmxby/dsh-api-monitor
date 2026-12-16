@@ -1,6 +1,6 @@
 {
   "name": "dsh-api-monitor",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "type": "module",
   "description": "Live API balance and usage in the DSH Session header, with a focus-mode panel toggled from the pill. / 在 DSH 会话头部实时显示 API 余额与用量，点击胶囊可展开专注模式面板。",
   "license": "MIT",
