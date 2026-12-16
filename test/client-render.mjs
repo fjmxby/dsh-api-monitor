@@ -35,7 +35,7 @@ globalThis.document = {
     }
   },
   querySelector(selector) {
-    return selector.includes('api-balance-monitor') ? { scrollIntoView() { scrolled = true } } : null
+    return selector.includes('dsh-api-monitor') ? { scrollIntoView() { scrolled = true } } : null
   },
 }
 let panelOpen = false
@@ -127,7 +127,7 @@ plugin.apply(ctx)
 if (registered.size !== 3) throw new Error(`expected 3 slot registrations, got ${registered.size}`)
 const sectionRegistration = registered.get('conversation.session.panel.section')
 if (sectionRegistration === undefined) throw new Error('the Session-panel section was not registered')
-if (sectionRegistration.options.id !== 'api-balance-monitor') throw new Error('unexpected section id')
+if (sectionRegistration.options.id !== 'dsh-api-monitor') throw new Error('unexpected section id')
 if (typeof sectionRegistration.options.label !== 'function' || sectionRegistration.options.label().length === 0) {
   throw new Error('the Session-panel section has no label')
 }

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { createMonitor } from './host/service.js'
 
 /** Same-origin path the Client half reads. */
-const SNAPSHOT_PATH = '/plugins/api-balance-monitor/snapshot'
+const SNAPSHOT_PATH = '/plugins/dsh-api-monitor/snapshot'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -42,7 +42,7 @@ export const inject = ['webServer']
 export function apply(ctx, config) {
   const monitor = createMonitor(ctx, config ?? {}, packageVersion())
 
-  ctx.effect(() => monitor.start(), 'api-balance-monitor: poll loop')
+  ctx.effect(() => monitor.start(), 'dsh-api-monitor: poll loop')
 
   ctx.effect(
     () =>
@@ -76,6 +76,6 @@ export function apply(ctx, config) {
           }
         },
       }),
-    'api-balance-monitor: snapshot route',
+    'dsh-api-monitor: snapshot route',
   )
 }

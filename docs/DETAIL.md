@@ -78,11 +78,11 @@ reason — never as a zero balance.
 Everything the plugin needs is in the row's `config`:
 
 ```yaml
-- id: api-balance-monitor
+- id: dsh-api-monitor
   # Must equal the installed package name and the client module id in client.js.
-  # This checkout is linked as @local/api-balance-monitor; the published npm name
-  # is dsh-api-balance-monitor.
-  name: '@local/api-balance-monitor'
+  # This checkout is linked as dsh-api-monitor; the published npm name
+  # is dsh-api-monitor.
+  name: 'dsh-api-monitor'
   config:
     refreshSeconds: 60      # poll interval, minimum 15
     provider: auto          # or 'deepseek-official', 'deepseek-account', 'opencodego', a custom id

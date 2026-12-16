@@ -16,16 +16,16 @@
  */
 
 window.__ModuleLoader__.load({
-  id: '@local/api-balance-monitor',
+  id: 'dsh-api-monitor',
   factory(require) {
     const React = require('react')
     const h = React.createElement
 
-    const SNAPSHOT_URL = '/plugins/api-balance-monitor/snapshot'
-    const LOCALE_NAMESPACE = 'api-balance-monitor'
+    const SNAPSHOT_URL = '/plugins/dsh-api-monitor/snapshot'
+    const LOCALE_NAMESPACE = 'dsh-api-monitor'
     /** Right-sidebar tab type (legacy placement) and implementation id (slot key). */
     const TAB_KIND = 'api-balance-monitor'
-    const TAB_ID = '@local/api-balance-monitor'
+    const TAB_ID = 'dsh-api-monitor'
     const FETCH_TIMEOUT_MS = 25_000
 
     // ------------------------------------------------------------ copy
@@ -267,7 +267,7 @@ window.__ModuleLoader__.load({
     function openDetail(sessionId) {
       if (typeof document === 'undefined' || typeof sessionId !== 'string' || sessionId.length === 0) return
       const reveal = () => {
-        const section = document.querySelector('[data-session-panel-section="api-balance-monitor"]')
+        const section = document.querySelector('[data-session-panel-section="dsh-api-monitor"]')
         section?.scrollIntoView?.({ block: 'nearest' })
       }
       const toggle = document.getElementById(`dsh-session-panel-toggle-${sessionId}`)
@@ -1036,7 +1036,7 @@ window.__ModuleLoader__.load({
           if (locale !== undefined && typeof locale.register === 'function' && typeof locale.bind === 'function') {
             ctx.effect(
               () => locale.register(LOCALE_NAMESPACE, { zh: DICTIONARY.zh, en: DICTIONARY.en }),
-              'api-balance-monitor: dictionaries',
+              'dsh-api-monitor: dictionaries',
             )
             const bound = locale.bind(LOCALE_NAMESPACE)
             if (typeof bound === 'function') translate = (key) => bound(key)
@@ -1045,7 +1045,7 @@ window.__ModuleLoader__.load({
           // Locale is optional: the built-in dictionaries keep the panel working.
         }
 
-        ctx.effect(() => startPolling(), 'api-balance-monitor: polling')
+        ctx.effect(() => startPolling(), 'dsh-api-monitor: polling')
 
         // Keep the right-sidebar tab working too: earlier versions opened the
         // detail there, and a saved layout may still carry that tab. A restored
@@ -1069,7 +1069,7 @@ window.__ModuleLoader__.load({
                 priority: 'extension',
                 title: () => translate('title'),
               }),
-            'api-balance-monitor: sidebar tab type',
+            'dsh-api-monitor: sidebar tab type',
           )
           ctx.slots.inject('sidebar.right.pane.tab', () =>
             ctx.slots.register(
@@ -1089,7 +1089,7 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             {
               name: 'conversation.session.panel.section',
-              id: 'api-balance-monitor',
+              id: 'dsh-api-monitor',
               order: 5,
               label: () => translate('title'),
             },
@@ -1101,7 +1101,7 @@ window.__ModuleLoader__.load({
           ctx.slots.register(
             {
               name: 'conversation.session.header.utilities',
-              id: 'api-balance-monitor',
+              id: 'dsh-api-monitor',
               order: 60,
             },
             (props) => h(Pill, { ...props, t: translate }),

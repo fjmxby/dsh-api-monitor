@@ -1,4 +1,4 @@
-# dsh-api-balance-monitor
+# dsh-api-monitor
 
 A [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) bundle that keeps the
 balance of the API behind your current model visible in the Session header, so a
@@ -60,13 +60,13 @@ Plugins → Add plugin
 
 then paste one of:
 
-- `https://github.com/fjmxby/dsh-api-balance-monitor` — this repository;
+- `https://github.com/fjmxby/dsh-api-monitor` — this repository;
 - an absolute path to a checkout.
 
 The package is not published on npm yet. Its manifest name is
-`@local/api-balance-monitor` (the name this checkout is linked under locally),
+`dsh-api-monitor` (the name this checkout is linked under locally),
 so a repository or directory install uses that name; the repository itself is
-named `dsh-api-balance-monitor`.
+named `dsh-api-monitor`.
 
 The same specs work through the `plugin_manager` tool's `install_bundle`
 action. The row appears as **API balance and usage** / **API 余额与用量** and is
@@ -75,8 +75,8 @@ enabled on install.
 DSH 0.3 requires the installed package name to equal the manifest `name` (the
 client module graph is keyed by package name, and the browser module id in
 `client.js` must match it). This machine links the checkout as
-`@local/api-balance-monitor`, so the manifest name, the `dsh.client` module id
-and the row `name` all use `@local/api-balance-monitor`. When installing under
+`dsh-api-monitor`, so the manifest name, the `dsh.client` module id
+and the row `name` all use `dsh-api-monitor`. When installing under
 another name, those three must agree.
 
 ## Configure
@@ -84,8 +84,8 @@ another name, those three must agree.
 Everything lives in the row's `config`:
 
 ```yaml
-- id: api-balance-monitor
-  name: '@local/api-balance-monitor'
+- id: dsh-api-monitor
+  name: 'dsh-api-monitor'
   config:
     refreshSeconds: 60   # poll interval, minimum 15
     provider: auto       # or 'deepseek-official', 'deepseek-account', 'opencodego', a custom id
@@ -167,12 +167,12 @@ payload, never a secret. See [`test/README.md`](test/README.md).
 点开面板可以看充值/赠送拆分、今日与近 7 天消耗、24 小时曲线、额度窗口重置时间，
 以及本会话和今日的 token 用量。
 
-安装：`插件 → 添加插件`，填仓库地址（`https://github.com/fjmxby/dsh-api-balance-monitor`）
-或本地目录。包还没发 npm；manifest 名是 `@local/api-balance-monitor`，仓库名叫
-`dsh-api-balance-monitor`。
+安装：`插件 → 添加插件`，填仓库地址（`https://github.com/fjmxby/dsh-api-monitor`）
+或本地目录。包还没发 npm；manifest 名是 `dsh-api-monitor`，仓库名叫
+`dsh-api-monitor`。
 要求 DSH `^0.3.0-rc.2`。DSH 0.3 要求安装名、`package.json` 的 `name`、
 `client.js` 里的模块 id 和插件行的 `name` 四者一致；本机以
-`@local/api-balance-monitor` 链接安装，所以这四处都是它。
+`dsh-api-monitor` 链接安装，所以这四处都是它。
 
 配置：在插件行的 `config.providers` 里声明你自己的服务商。内置支持
 opencodego、DeepSeek 官方 API、DSH 登录账号；其它 one-api / new-api 中转站用

@@ -1,6 +1,6 @@
 {
-  "name": "@local/api-balance-monitor",
-  "version": "1.0.3",
+  "name": "dsh-api-monitor",
+  "version": "1.1.0",
   "type": "module",
   "description": "Live API balance and usage readout in the DSH Session header.",
   "license": "MIT",
@@ -17,11 +17,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fjmxby/dsh-api-balance-monitor.git"
+    "url": "git+https://github.com/fjmxby/dsh-api-monitor.git"
   },
-  "homepage": "https://github.com/fjmxby/dsh-api-balance-monitor#readme",
+  "homepage": "https://github.com/fjmxby/dsh-api-monitor#readme",
   "bugs": {
-    "url": "https://github.com/fjmxby/dsh-api-balance-monitor/issues"
+    "url": "https://github.com/fjmxby/dsh-api-monitor/issues"
   },
   "engines": {
     "dsh": "^0.3.0-rc.2"

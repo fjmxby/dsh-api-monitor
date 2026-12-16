@@ -2,8 +2,8 @@
 # balance/usage endpoint and serves it to the browser half, plus the Client
 # module that renders the Session-header pill and its detail panel.
 - insert:
-    - id: api-balance-monitor
-      name: '@local/api-balance-monitor'
+    - id: dsh-api-monitor
+      name: 'dsh-api-monitor'
       config:
         # Seconds between automatic polls. Minimum 15.
         refreshSeconds: 60

@@ -22,7 +22,7 @@ const MAX_SAMPLES = 6000
 /** Where the ledger lives: `$DSH_HOME/plugin-data/<package>`. */
 export function ledgerPath() {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh')
-  return join(home, 'plugin-data', 'api-balance-monitor', 'ledger.json')
+  return join(home, 'plugin-data', 'dsh-api-monitor', 'ledger.json')
 }
 
 /** @param {string} file */
