@@ -15,11 +15,14 @@ The Session header gains a small pill with one figure:
   back to another account you hold;
 - `—` when no figure can be read, with the reason in the tooltip.
 
-Click it to open the right-side Session panel in focus mode: only the balance
-section is shown, while the Environment and Context sections keep their own
-state and are hidden for this view. Click the pill again to retract the panel.
-The section also sits in that panel's roll-up list, so it can be collapsed,
-dragged, and reordered like the others when the panel is opened normally:
+Click it to open the balance section on its own: the right-side Session panel
+opens with only this section's content, and the Context title stays there so
+one more click adds it. The panel's own toggle shows Context without the
+balance section — the two switches are independent, and only clicking both
+puts them together in the same panel. Click the pill again to hide the balance
+section (or retract the panel when the pill opened it alone); Context never
+flashes through while that panel closes. The section also sits in that panel's
+roll-up list, so it can be collapsed, dragged, and reordered like the others:
 
 - **Balance** — total plus the topped-up / granted split per currency, or one
   bar per quota window with the consumed percent and a reset time carrying its

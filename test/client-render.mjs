@@ -20,8 +20,11 @@ let toggleClicks = 0
 let scrolled = false
 let sectionCollapsed = false
 let sectionClicks = 0
+let detailOpenActive = false
 let detailFocusActive = false
 let focusStyles = 0
+let contextExpanded = true
+const clickHandlers = []
 
 const panelToggleNode = {
   getAttribute(name) {
@@ -41,6 +44,21 @@ const sectionCollapseButton = {
     sectionCollapsed = !sectionCollapsed
   },
 }
+const contextSection = {
+  getAttribute(name) {
+    return name === 'data-session-panel-section' ? 'dsh-context' : null
+  },
+}
+const contextCollapseButton = {
+  getAttribute(name) {
+    return name === 'aria-expanded' ? String(contextExpanded) : null
+  },
+  closest(selector) {
+    if (selector === '[data-section-collapse]') return contextCollapseButton
+    if (selector === '[data-session-panel-section]') return contextSection
+    return null
+  },
+}
 const sectionNode = {
   querySelector(selector) {
     return selector === '[data-section-collapse]' ? sectionCollapseButton : null
@@ -53,9 +71,11 @@ globalThis.document = {
   documentElement: {
     lang,
     setAttribute(name) {
+      if (name === 'data-dsh-api-monitor-open') detailOpenActive = true
       if (name === 'data-dsh-api-monitor-focus') detailFocusActive = true
     },
     removeAttribute(name) {
+      if (name === 'data-dsh-api-monitor-open') detailOpenActive = false
       if (name === 'data-dsh-api-monitor-focus') detailFocusActive = false
     },
   },
@@ -65,8 +85,13 @@ globalThis.document = {
     },
   },
   visibilityState: 'visible',
-  addEventListener() {},
-  removeEventListener() {},
+  addEventListener(type, handler, capture) {
+    if (type === 'click' && capture === true) clickHandlers.push(handler)
+  },
+  removeEventListener(type, handler) {
+    const index = clickHandlers.indexOf(handler)
+    if (index >= 0) clickHandlers.splice(index, 1)
+  },
   createElement(tag) {
     return {
       tagName: tag,
@@ -82,8 +107,23 @@ globalThis.document = {
   },
   querySelector(selector) {
     if (selector === '[data-session-panel-section="dsh-api-monitor"]') return panelOpen ? sectionNode : null
+    if (selector === '[id^="dsh-session-panel-toggle-"]') return panelOpen ? panelToggleNode : null
     return null
   },
+}
+
+function dispatchClick(target) {
+  const event = {
+    target,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true
+    },
+    stopPropagation() {},
+    stopImmediatePropagation() {},
+  }
+  for (const handler of [...clickHandlers]) handler(event)
+  return event
 }
 globalThis.window = { __ModuleLoader__: { load() {} } }
 
@@ -250,24 +290,55 @@ if (pill.props.type !== 'button') throw new Error('the pill root is not a button
 if (pillText.trim().length === 0) throw new Error('pill rendered no text')
 if (typeof pill.props.title !== 'string' || pill.props.title.length === 0) throw new Error('pill has no tooltip')
 
-// ---- 2) clicking the pill opens the Session panel and reveals the section
+// ---- 2) a closed panel: the pill opens the balance section alone
+if (detailOpenActive || detailFocusActive) throw new Error('the balance section must start hidden until its pill is clicked')
+if (focusStyles !== 1) throw new Error('the section-visibility stylesheet was not installed')
 pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 150))
 if (toggleClicks !== 1) throw new Error('the pill click did not open the Session panel')
 if (!scrolled) throw new Error('the pill click did not reveal the balance section')
-if (!detailFocusActive || focusStyles !== 1) throw new Error('the pill did not enter focus-only mode')
+if (!detailOpenActive || !detailFocusActive) throw new Error('the pill did not enter its solo view')
 if (sectionClicks !== 0) throw new Error('opening the pill changed another section')
-console.log(`[${lang}] pill opens only the balance section: ok`)
+console.log(`[${lang}] pill opens the balance section alone: ok`)
 
-// ---- 2b) a second pill click retracts the panel; a third reopens it
+// ---- 2b) closing keeps focus through the panel transition, so Context does not flash
 pill.props.onClick()
 if (panelOpen || toggleClicks !== 2) throw new Error('the second pill click did not retract the Session panel')
-if (detailFocusActive || focusStyles !== 0) throw new Error('focus mode outlived the retracted panel')
+if (detailOpenActive) throw new Error('the retracted panel left the balance section switched on')
+if (!detailFocusActive) throw new Error('focus mode lifted before the panel close transition finished')
+await new Promise((resolve) => setTimeout(resolve, 550))
+if (detailFocusActive) throw new Error('focus mode outlived the retracted panel')
+if (focusStyles !== 1) throw new Error('the visibility stylesheet was removed with focus mode')
+console.log(`[${lang}] pill retracts without flashing the Context card: ok`)
+
+// ---- 2c) the panel's own toggle shows Context alone; the pill adds ours; the pill again hides only ours
+panelToggleNode.click()
+if (!panelOpen) throw new Error('the panel toggle did not open the panel')
+if (detailOpenActive) throw new Error('opening the panel by itself showed the balance section before its pill was clicked')
+pill.props.onClick()
+if (!detailOpenActive) throw new Error('the pill did not add the balance section to the open panel')
+if (detailFocusActive) throw new Error('adding balance to a Context-open panel hid Context')
+if (!panelOpen) throw new Error('adding the balance section closed the open panel')
+pill.props.onClick()
+if (detailOpenActive) throw new Error('the pill did not hide the balance section')
+if (!panelOpen) throw new Error('turning the balance section off closed the panel opened for Context')
+console.log(`[${lang}] two independent switches share one panel: ok`)
+
+// ---- 2d) in the solo view, clicking Context's title brings Context in beside ours
+panelToggleNode.click()
+if (panelOpen) throw new Error('the test could not close the panel again')
 pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 150))
-if (!panelOpen || toggleClicks !== 3) throw new Error('the third pill click did not reopen the Session panel')
-if (!detailFocusActive) throw new Error('the reopened panel did not return to focus-only mode')
-console.log(`[${lang}] pill toggles the panel: ok`)
+if (!detailOpenActive || !detailFocusActive || !panelOpen) throw new Error('solo view did not reopen for the Context click test')
+const contextClick = dispatchClick(contextCollapseButton)
+if (detailFocusActive) throw new Error('clicking Context in the solo view did not leave focus mode')
+if (!contextClick.defaultPrevented) throw new Error('an expanded Context collapsed instead of joining the balance section')
+if (!contextExpanded) throw new Error('Context was collapsed by the click that opened it')
+await new Promise((resolve) => setTimeout(resolve, 400))
+if (!detailOpenActive) throw new Error('the balance section vanished when Context joined')
+pill.props.onClick()
+if (detailOpenActive || !panelOpen) throw new Error('with both open, the pill should hide only the balance section')
+console.log(`[${lang}] Context header opens both without collapsing: ok`)
 
 // ---- 3) the section body renders the detail panel
 const open = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })

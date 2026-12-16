@@ -27,6 +27,10 @@ window.__ModuleLoader__.load({
     const DETAIL_SECTION_ID = 'dsh-api-monitor'
     const DETAIL_SECTION_SELECTOR = `[data-session-panel-section="${DETAIL_SECTION_ID}"]`
     const DETAIL_FOCUS_ATTR = 'data-dsh-api-monitor-focus'
+    const DETAIL_OPEN_ATTR = 'data-dsh-api-monitor-open'
+    /** dsh-context's own section: kept as a header in the pill's solo view. */
+    const CONTEXT_SECTION_ID = 'dsh-context'
+    const DETAIL_CLOSE_MS = 500
     /** Right-sidebar tab type (legacy placement) and implementation id (slot key). */
     const TAB_KIND = 'api-balance-monitor'
     const TAB_ID = 'dsh-api-monitor'
@@ -176,9 +180,13 @@ window.__ModuleLoader__.load({
     let activeRequest
     /** The Session this page follows; switching models re-reads its account. */
     let activeSession
-    /** Focus-only panel mode currently hiding the other Session-panel sections. */
+    /** Our section is on (its pill was clicked since the panel last opened). */
+    let detailOpen = false
+    /** Pill-solo mode: other sections are hidden except dsh-context's header. */
     let detailFocus = false
     let detailFocusStyle
+    /** Keep focus through the panel's close transition so Context cannot flash. */
+    let detailClosingUntil = 0
     /** The right-sidebar service adopted at activation; a saved sidebar tab still opens. */
     let sidebarRight
 
@@ -280,76 +288,104 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * While the pill is the thing showing the panel, hide the other
-     * Session-panel sections (Environment, Context, …) with a host-owned CSS
-     * attribute. Their state is untouched: removing the attribute brings them
-     * back exactly as they were.
+     * Two independent switches share one Session panel:
+     *   - the panel's own toggle / Context card (dsh-context) opens Context;
+     *   - this plugin's pill opens the balance section.
+     * A CSS attribute hides this section until its pill is on, so a panel
+     * opened from its own toggle never pulls the balance card in by accident.
+     * In pill-solo mode (`detailFocus`) only dsh-context's title remains besides
+     * this section; clicking that title hands the panel back to both.
+     * Other sections' React state is never clicked or changed.
      */
+    function ensureDetailStyle() {
+      if (typeof document === 'undefined' || document.head?.appendChild === undefined) return
+      if (detailFocusStyle !== undefined && detailFocusStyle.isConnected !== false) return
+      const style = document.createElement('style')
+      style.textContent =
+        `html:not([${DETAIL_OPEN_ATTR}]) ${DETAIL_SECTION_SELECTOR} { display: none !important; }\n` +
+        `html[${DETAIL_FOCUS_ATTR}] [data-session-panel-section]:not(${DETAIL_SECTION_SELECTOR}):not([data-session-panel-section="${CONTEXT_SECTION_ID}"])` +
+        ' { display: none !important; }\n' +
+        `html[${DETAIL_FOCUS_ATTR}] [data-session-panel-section="${CONTEXT_SECTION_ID}"] > div:nth-of-type(2)` +
+        ' { display: none !important; }'
+      document.head.appendChild(style)
+      detailFocusStyle = style
+    }
+
+    function setDetailOpen(on) {
+      if (typeof document === 'undefined' || document.documentElement === undefined) return
+      detailOpen = on
+      if (on) {
+        ensureDetailStyle()
+        document.documentElement.setAttribute(DETAIL_OPEN_ATTR, '')
+      } else {
+        document.documentElement.removeAttribute(DETAIL_OPEN_ATTR)
+      }
+    }
+
     function setDetailFocus(on) {
       if (typeof document === 'undefined' || document.documentElement === undefined) return
       detailFocus = on
       if (on) {
-        if (detailFocusStyle === undefined || detailFocusStyle.isConnected === false) {
-          const style = document.createElement('style')
-          style.textContent =
-            `html[${DETAIL_FOCUS_ATTR}] [data-session-panel-section]:not([data-session-panel-section="${DETAIL_SECTION_ID}"])` +
-            ' { display: none !important; }'
-          document.head?.appendChild?.(style)
-          detailFocusStyle = style
-        }
+        ensureDetailStyle()
         document.documentElement.setAttribute(DETAIL_FOCUS_ATTR, '')
       } else {
         document.documentElement.removeAttribute(DETAIL_FOCUS_ATTR)
-        if (detailFocusStyle !== undefined) {
-          detailFocusStyle.remove?.()
-          detailFocusStyle = undefined
-        }
       }
     }
 
     /**
-     * The pill toggles only this plugin's own view:
-     *   - panel closed → open it in focus mode (only the balance section);
-     *   - panel open with this section expanded → retract the panel again;
-     *   - panel open with this section collapsed → expand just this section.
-     *
-     * Opening in focus mode uses CSS to hide the sibling sections rather than
-     * clicking their controls, so Environment and Context keep their state.
+     * The pill toggles this plugin's view without touching dsh-context:
+     *   - panel closed → open it with the balance section alone;
+     *   - panel already open from Context → add the balance section, both show;
+     *   - both showing → hide only the balance section, Context stays;
+     *   - balance alone → retract the panel; focus is kept until its close
+     *     transition ends so Context never flashes through.
      */
     function openDetail(sessionId) {
       if (typeof document === 'undefined' || typeof sessionId !== 'string' || sessionId.length === 0) return
+      ensureDetailStyle()
       const toggle = detailPanelToggle(sessionId)
       const isOpen = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
       const button = detailCollapseButton()
       const oursExpanded = button !== null && button.getAttribute('aria-expanded') === 'true'
 
-      // The pill's second press retracts the panel it opened. Collapsing only
-      // the section would leave the shared Session panel sitting on screen.
-      if (isOpen && oursExpanded) {
-        setDetailFocus(false)
-        toggle.click()
+      if (isOpen && detailOpen && oursExpanded) {
+        if (detailFocus) {
+          // Close the panel first, then lift focus only after its transition.
+          setDetailOpen(false)
+          detailClosingUntil = Date.now() + DETAIL_CLOSE_MS
+          toggle.click()
+          setTimeout(() => {
+            if (Date.now() >= detailClosingUntil) setDetailFocus(false)
+          }, DETAIL_CLOSE_MS)
+        } else {
+          // Context stays open; only our own section is switched off.
+          setDetailOpen(false)
+        }
         return
-      }
-
-      const show = () => {
-        const current = detailCollapseButton()
-        if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
-        setDetailFocus(true)
-        detailSection()?.scrollIntoView?.({ block: 'nearest' })
       }
 
       if (isOpen) {
-        show()
+        // The Context view was already open: show ours alongside it.
+        setDetailOpen(true)
+        const current = detailCollapseButton()
+        if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
+        detailSection()?.scrollIntoView?.({ block: 'nearest' })
         return
       }
+
       if (toggle === null) return
+      setDetailOpen(true)
+      setDetailFocus(true)
       toggle.click()
       // The panel mounts asynchronously after its toggle changes; wait briefly
-      // for this section before switching to focus mode.
+      // for this section before scrolling it into view.
       let tries = 0
       const waitForSection = () => {
         if (detailSection() !== null) {
-          show()
+          const current = detailCollapseButton()
+          if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
+          detailSection()?.scrollIntoView?.({ block: 'nearest' })
           return
         }
         tries += 1
@@ -1126,30 +1162,52 @@ window.__ModuleLoader__.load({
 
         ctx.effect(() => startPolling(), 'dsh-api-monitor: polling')
 
-        // If the reader closes the Session panel another way (its own toggle,
-        // Escape, switching views), lift focus mode and its injected stylesheet
-        // so a normal panel open shows every section again.
+        // Keep the two independent switches in step:
+        //   - closing the panel by any other route resets both of our flags;
+        //   - while our solo view is on, clicking dsh-context's title exits
+        //     focus mode (keeping it expanded if it already was) so both show.
         ctx.effect(() => {
           if (typeof document === 'undefined') return
-          const syncFocus = () => {
-            if (!detailFocus) return
+          ensureDetailStyle()
+          const syncPanelState = () => {
+            if (Date.now() < detailClosingUntil) return
             const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
             const open = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
-            // After a Session switch the panel closes and its section unmounts;
-            // without this check focus mode would hide the next normal panel's
-            // other sections.
-            if (!open || detailSection() === null) setDetailFocus(false)
+            if (!open || detailSection() === null) {
+              if (detailFocus) setDetailFocus(false)
+              if (detailOpen) setDetailOpen(false)
+            }
           }
-          const onClick = () => {
-            setTimeout(syncFocus, 0)
-            setTimeout(syncFocus, 350)
+          const onClick = (event) => {
+            const target = event?.target
+            if (detailFocus && target !== null && target !== undefined && typeof target.closest === 'function') {
+              const collapse = target.closest('[data-section-collapse]')
+              const owner = collapse === null ? null : collapse.closest('[data-session-panel-section]')
+              const id = owner === null ? null : owner.getAttribute('data-session-panel-section')
+              if (id !== null && id !== DETAIL_SECTION_ID) {
+                // The reader asked for another section while ours was alone.
+                // Leave an already-expanded Context expanded (prevent the same
+                // click from collapsing it); a collapsed one expands normally.
+                const wasExpanded = collapse.getAttribute('aria-expanded') === 'true'
+                setDetailFocus(false)
+                if (wasExpanded && typeof event.preventDefault === 'function') {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  event.stopImmediatePropagation?.()
+                }
+              }
+            }
+            setTimeout(syncPanelState, 350)
           }
           document.addEventListener('click', onClick, true)
           return () => {
             document.removeEventListener('click', onClick, true)
-            if (detailFocus) setDetailFocus(false)
+            setDetailFocus(false)
+            setDetailOpen(false)
+            detailFocusStyle?.remove?.()
+            detailFocusStyle = undefined
           }
-        }, 'dsh-api-monitor: panel focus')
+        }, 'dsh-api-monitor: panel visibility')
 
         // Keep the right-sidebar tab working too: earlier versions opened the
         // detail there, and a saved layout may still carry that tab. A restored

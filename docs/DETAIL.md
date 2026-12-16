@@ -16,10 +16,15 @@ The Session header gains a small pill with a state dot and one figure:
   row fell back to another account you hold;
 - `—` when the value cannot be read, with the reason in the tooltip.
 
-Click the pill to open the right-side Session panel in focus mode: only the
-balance section is shown, and the Environment and Context sections keep their
-state in the background. Click the pill again to retract the panel. The section
-can also be collapsed, dragged, and reordered like the others:
+Click the pill to open the balance section on its own: the right-side Session
+panel shows only this section's content, with Context's title still visible to
+add with a click. The panel's own toggle shows Context without the balance
+section; the two switches are independent, and both appear together only when
+both were clicked. Clicking Context's title in the solo view brings Context in
+beside the balance card; clicking the pill again then hides only the balance
+section. When the pill opened the panel alone, a second click retracts the
+panel and keeps Context hidden through the closing transition. The section can
+also be collapsed, dragged, and reordered like the others:
 
 - **Balance / 额度使用** — total, plus the topped-up and granted split for each
   currency the account holds. Quota-window providers show one bar per window
