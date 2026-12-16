@@ -1131,12 +1131,18 @@ window.__ModuleLoader__.load({
         // so a normal panel open shows every section again.
         ctx.effect(() => {
           if (typeof document === 'undefined') return
+          const syncFocus = () => {
+            if (!detailFocus) return
+            const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
+            const open = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
+            // After a Session switch the panel closes and its section unmounts;
+            // without this check focus mode would hide the next normal panel's
+            // other sections.
+            if (!open || detailSection() === null) setDetailFocus(false)
+          }
           const onClick = () => {
-            setTimeout(() => {
-              if (!detailFocus) return
-              const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
-              if (toggle === null || toggle.getAttribute('aria-expanded') !== 'true') setDetailFocus(false)
-            }, 0)
+            setTimeout(syncFocus, 0)
+            setTimeout(syncFocus, 350)
           }
           document.addEventListener('click', onClick, true)
           return () => {
