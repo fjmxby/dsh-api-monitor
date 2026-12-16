@@ -14,7 +14,9 @@ The Session header gains a small pill with a state dot and one figure:
   row fell back to another account you hold;
 - `—` when the value cannot be read, with the reason in the tooltip.
 
-Click the pill to open the panel above the composer:
+Click the pill to open the right-side Session panel — the same panel that hosts
+Environment and the Context card — and bring the balance section into view. The
+section can be collapsed, dragged, and reordered like the others:
 
 - **Balance / 额度使用** — total, plus the topped-up and granted split for each
   currency the account holds. Quota-window providers show one bar per window
@@ -77,7 +79,10 @@ Everything the plugin needs is in the row's `config`:
 
 ```yaml
 - id: api-balance-monitor
-  name: 'dsh-api-balance-monitor'
+  # Must equal the installed package name and the client module id in client.js.
+  # This checkout is linked as @local/api-balance-monitor; the published npm name
+  # is dsh-api-balance-monitor.
+  name: '@local/api-balance-monitor'
   config:
     refreshSeconds: 60      # poll interval, minimum 15
     provider: auto          # or 'deepseek-official', 'deepseek-account', 'opencodego', a custom id
@@ -114,4 +119,3 @@ is lifetime spend; `totalField`, `usageField`, `usageInCents: false` and
         url: https://relay.example.com/v1
         keyRef: MY_RELAY_API_KEY
 ```
-

@@ -248,8 +248,14 @@ export function createMonitor(ctx, config, version) {
         custom: route.custom === true,
       }
     }
-    const first = ledger.samples[0]
-    const last = ledger.samples[ledger.samples.length - 1]
+    // A ledger may hold samples of both shapes (quota windows from one
+    // provider, money from another). Report the span of the shape on screen,
+    // so the spend section never says "sampled 336h" while its chart is empty.
+    const shapeSamples = balance === undefined
+      ? ledger.samples
+      : ledger.samples.filter((sample) => sample.shape === balance.shape)
+    const first = shapeSamples[0]
+    const last = shapeSamples[shapeSamples.length - 1]
     return {
       ok: error === undefined,
       fetchedAt: now,
@@ -263,7 +269,7 @@ export function createMonitor(ctx, config, version) {
       windowsTrend: balance === undefined ? null : buildWindowsTrend(balance, now),
       tokens: tokens ?? null,
       history: {
-        samples: ledger.samples.length,
+        samples: shapeSamples.length,
         spanHours:
           first !== undefined && last !== undefined && last.t > first.t
             ? Math.round(((last.t - first.t) / HOUR) * 10) / 10

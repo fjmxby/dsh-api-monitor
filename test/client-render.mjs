@@ -20,7 +20,27 @@ globalThis.document = {
   visibilityState: 'visible',
   addEventListener() {},
   removeEventListener() {},
+  // Session-panel toggle stub: the pill opens the panel through its own
+  // header toggle, identified by the Session id.
+  getElementById(id) {
+    if (id !== 'dsh-session-panel-toggle-s1') return null
+    return {
+      getAttribute(name) {
+        return name === 'aria-expanded' ? String(panelOpen) : null
+      },
+      click() {
+        toggleClicks += 1
+        panelOpen = true
+      },
+    }
+  },
+  querySelector(selector) {
+    return selector.includes('api-balance-monitor') ? { scrollIntoView() { scrolled = true } } : null
+  },
 }
+let panelOpen = false
+let toggleClicks = 0
+let scrolled = false
 globalThis.window = { __ModuleLoader__: { load() {} } }
 
 let routeCalls = 0
@@ -72,8 +92,23 @@ await import('../client.js')
 if (plugin === undefined) throw new Error('client module did not register')
 
 const registered = new Map()
+const sidebarTabs = []
+let sidebarOpened
+const sidebarRightTabs = {
+  register(definition) {
+    sidebarTabs.push(definition)
+    return () => {}
+  },
+}
+const sidebarRight = {
+  openTab(kind, options) {
+    sidebarOpened = { kind, options }
+  },
+}
 const ctx = {
-  get() {
+  get(name) {
+    if (name === 'sidebarRightTabs') return sidebarRightTabs
+    if (name === 'sidebarRight') return sidebarRight
     return undefined
   },
   effect(callback) {
@@ -89,13 +124,25 @@ const ctx = {
   },
 }
 plugin.apply(ctx)
-if (registered.size !== 2) throw new Error(`expected 2 slot registrations, got ${registered.size}`)
+if (registered.size !== 3) throw new Error(`expected 3 slot registrations, got ${registered.size}`)
+const sectionRegistration = registered.get('conversation.session.panel.section')
+if (sectionRegistration === undefined) throw new Error('the Session-panel section was not registered')
+if (sectionRegistration.options.id !== 'api-balance-monitor') throw new Error('unexpected section id')
+if (typeof sectionRegistration.options.label !== 'function' || sectionRegistration.options.label().length === 0) {
+  throw new Error('the Session-panel section has no label')
+}
+if (registered.get('sidebar.right.pane.tab') === undefined) {
+  throw new Error('the legacy right-sidebar tab body was not registered')
+}
+if (sidebarTabs.length !== 1 || sidebarTabs[0].kind !== 'api-balance-monitor') {
+  throw new Error('the legacy right-sidebar tab type was not registered')
+}
 
 await new Promise((resolve) => setTimeout(resolve, 60))
 if (routeCalls === 0) throw new Error('the plugin did not poll the Host route')
 
 const HeaderPill = registered.get('conversation.session.header.utilities').component
-const DetailPanel = registered.get('conversation.input.dock').component
+const DetailPanel = sectionRegistration.component
 
 function expand(node) {
   let current = node
@@ -158,25 +205,23 @@ console.log(`[${lang}] pill title:`, JSON.stringify(pill.props.title))
 if (pill.props.type !== 'button') throw new Error('the pill root is not a button')
 if (pillText.trim().length === 0) throw new Error('pill rendered no text')
 if (typeof pill.props.title !== 'string' || pill.props.title.length === 0) throw new Error('pill has no tooltip')
-if (pill.props['aria-controls'] === undefined) throw new Error('the pill does not point at the panel')
 
-// ---- 2) the panel, closed
-const closed = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })
-if (closed !== null) throw new Error('the panel must render nothing while closed')
-console.log(`[${lang}] closed panel renders null: ok`)
-
-// ---- 3) open it through the pill's own handler, then render again
+// ---- 2) clicking the pill opens the Session panel and reveals the section
 pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (toggleClicks !== 1) throw new Error('the pill click did not open the Session panel')
+if (!scrolled) throw new Error('the pill click did not reveal the balance section')
+console.log(`[${lang}] pill opens the Session panel section: ok`)
+
+// ---- 3) the section body renders the detail panel
 const open = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })
-if (open === null) throw new Error('the panel stayed closed after the pill click')
 const panelText = collectText(open).join(' | ')
 console.log(`\n[${lang}] panel text:\n${panelText}`)
-if (open.props.id === undefined) throw new Error('the panel has no id for aria-controls')
 if (!panelText.toLowerCase().includes('token')) throw new Error('the panel is missing its token section')
 if (panelText.length < 120) throw new Error('the panel rendered suspiciously little text')
 const panelButtons = buttonsOf(open).map((node) => collectText(node).join(''))
 console.log(`\n[${lang}] panel buttons:`, panelButtons.join(', '))
-if (panelButtons.length < 2) throw new Error('the panel is missing its refresh or close control')
+if (panelButtons.length < 1) throw new Error('the panel is missing its refresh control')
 
 // ---- 4) the failure path
 routePayload = {

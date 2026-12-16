@@ -3,11 +3,12 @@
  *
  * Two registrations share one store:
  *   - `conversation.session.header.utilities` → the always-visible pill;
- *   - `conversation.input.dock`               → the detail panel it opens.
+ *   - `conversation.session.panel.section`     → a section in the right-side
+ *     Session panel, beside Environment and the Context card.
  *
- * The pill is too narrow for a popover (the header clips overflow), so the
- * detail opens in the full-width strip above the composer instead of a
- * floating layer.
+ * Clicking the pill opens the Session panel through its own header toggle when
+ * it is closed and scrolls this section into view. The panel stays beside the
+ * conversation, leaving the composer area untouched.
  *
  * All numbers arrive from the Host route; this module never reads a vendor or
  * a credential. A figure that could not be read is shown as unavailable with
@@ -15,14 +16,16 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-api-balance-monitor',
+  id: '@local/api-balance-monitor',
   factory(require) {
     const React = require('react')
     const h = React.createElement
 
     const SNAPSHOT_URL = '/plugins/api-balance-monitor/snapshot'
     const LOCALE_NAMESPACE = 'api-balance-monitor'
-    const PANEL_ID = 'api-balance-monitor-panel'
+    /** Right-sidebar tab type (legacy placement) and implementation id (slot key). */
+    const TAB_KIND = 'api-balance-monitor'
+    const TAB_ID = '@local/api-balance-monitor'
     const FETCH_TIMEOUT_MS = 25_000
 
     // ------------------------------------------------------------ copy
@@ -162,7 +165,6 @@ window.__ModuleLoader__.load({
       payload: null,
       loading: true,
       error: null,
-      open: false,
     }
     let state = initialState
     const listeners = new Set()
@@ -170,6 +172,8 @@ window.__ModuleLoader__.load({
     let activeRequest
     /** The Session this page follows; switching models re-reads its account. */
     let activeSession
+    /** The right-sidebar service adopted at activation; a saved sidebar tab still opens. */
+    let sidebarRight
 
     function emit(next) {
       state = { ...state, ...next }
@@ -255,9 +259,24 @@ window.__ModuleLoader__.load({
       return poller
     }
 
-    function setOpen(open) {
-      emit({ open })
-      if (open && state.payload === null) void readSnapshot(false)
+    /**
+     * Open the Session panel (the right-side panel that hosts Environment and
+     * Context) when closed, then bring this section into view. The panel owns
+     * its toggle; its element id is derived from the Session id.
+     */
+    function openDetail(sessionId) {
+      if (typeof document === 'undefined' || typeof sessionId !== 'string' || sessionId.length === 0) return
+      const reveal = () => {
+        const section = document.querySelector('[data-session-panel-section="api-balance-monitor"]')
+        section?.scrollIntoView?.({ block: 'nearest' })
+      }
+      const toggle = document.getElementById(`dsh-session-panel-toggle-${sessionId}`)
+      if (toggle !== null && toggle.getAttribute('aria-expanded') !== 'true') {
+        toggle.click()
+        setTimeout(reveal, 120)
+      } else {
+        reveal()
+      }
     }
 
     // ------------------------------------------------------- formatting
@@ -857,9 +876,7 @@ window.__ModuleLoader__.load({
           type: 'button',
           title: detail,
           'aria-label': `${t('pillTitle')} — ${text}`,
-          'aria-expanded': store.open === true,
-          'aria-controls': PANEL_ID,
-          onClick: () => setOpen(!store.open),
+          onClick: () => openDetail(props.sessionId),
           style: {
             display: 'inline-flex',
             alignItems: 'center',
@@ -867,9 +884,9 @@ window.__ModuleLoader__.load({
             height: 22,
             padding: '0 8px',
             borderRadius: RADIUS_CONTROL,
-            border: store.open ? '0.5px solid var(--dsw-alias-brand-primary)' : HAIRLINE,
+            border: HAIRLINE,
             background: 'var(--dsw-alias-bg-layer-1)',
-            color: store.open ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)',
+            color: 'var(--dsw-alias-label-secondary)',
             fontSize: 11,
             lineHeight: '20px',
             fontVariantNumeric: 'tabular-nums',
@@ -896,20 +913,6 @@ window.__ModuleLoader__.load({
       const t = props.t
       const payload = store.payload
       const currentTokens = props.useProjection?.('tokenUsage')
-      const onKeyDown = React.useCallback((event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return
-        const target = event.target
-        const tag = target?.tagName
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable === true) return
-        setOpen(false)
-      }, [])
-      React.useEffect(() => {
-        if (!store.open) return undefined
-        document.addEventListener('keydown', onKeyDown)
-        return () => document.removeEventListener('keydown', onKeyDown)
-      }, [store.open, onKeyDown])
-
-      if (!store.open) return null
 
       const severity = severityOf(payload)
       const problem = store.error ?? payload?.error?.message
@@ -924,16 +927,11 @@ window.__ModuleLoader__.load({
             'aria-hidden': true,
             style: { width: 8, height: 8, borderRadius: 4, background: severityColor(severity), flexShrink: 0 },
           }),
-          h(
-            'span',
-            { style: { fontSize: 13, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } },
-            t('title'),
-          ),
           payload?.provider?.label !== undefined
             ? h(
                 'span',
-                { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary)' } },
-                `· ${payload.provider.label}`,
+                { style: { fontSize: 12, fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } },
+                payload.provider.label,
               )
             : null,
           fellBack
@@ -958,7 +956,6 @@ window.__ModuleLoader__.load({
             { type: 'button', onClick: () => void readSnapshot(true), style: secondaryButtonStyle() },
             store.loading ? t('loading') : t('refresh'),
           ),
-          h('button', { type: 'button', onClick: () => setOpen(false), style: secondaryButtonStyle() }, t('close')),
         ),
       )
       body.push(providerTabs(payload, t))
@@ -1009,21 +1006,16 @@ window.__ModuleLoader__.load({
         )
       }
       body.push(sourceLine(payload, t))
+      const sidebar = props.variant === 'sidebar'
       return h(
         'section',
         {
-          id: PANEL_ID,
           'aria-label': t('title'),
           style: {
-            border: HAIRLINE,
-            background: 'var(--dsw-alias-bg-layer-1)',
-            borderRadius: RADIUS_CARD,
-            padding: '10px 14px',
-            margin: '0 auto',
+            ...(sidebar
+              ? { height: '100%', minHeight: '100%', overflowY: 'auto', padding: '12px 14px 18px' }
+              : { padding: '2px 6px 4px' }),
             width: '100%',
-            maxWidth: 860,
-            maxHeight: 'min(360px, 45vh)',
-            overflowY: 'auto',
             boxSizing: 'border-box',
             fontSize: 12,
             color: 'var(--dsw-alias-label-primary)',
@@ -1036,7 +1028,7 @@ window.__ModuleLoader__.load({
     // ------------------------------------------------------------ plugin
 
     return {
-      inject: ['slots'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
         let translate = fallbackTranslate
         try {
@@ -1055,6 +1047,56 @@ window.__ModuleLoader__.load({
 
         ctx.effect(() => startPolling(), 'api-balance-monitor: polling')
 
+        // Keep the right-sidebar tab working too: earlier versions opened the
+        // detail there, and a saved layout may still carry that tab. A restored
+        // tab with an unregistered kind would show an empty fallback instead.
+        const sidebarRightTabs = ctx.get('sidebarRightTabs')
+        const sidebarRightService = ctx.get('sidebarRight')
+        if (
+          sidebarRightTabs !== undefined &&
+          sidebarRightTabs !== null &&
+          typeof sidebarRightTabs.register === 'function' &&
+          sidebarRightService !== undefined &&
+          sidebarRightService !== null &&
+          typeof sidebarRightService.openTab === 'function'
+        ) {
+          sidebarRight = sidebarRightService
+          ctx.effect(
+            () =>
+              sidebarRightTabs.register({
+                id: TAB_ID,
+                kind: TAB_KIND,
+                priority: 'extension',
+                title: () => translate('title'),
+              }),
+            'api-balance-monitor: sidebar tab type',
+          )
+          ctx.slots.inject('sidebar.right.pane.tab', () =>
+            ctx.slots.register(
+              {
+                name: 'sidebar.right.pane.tab',
+                key: TAB_ID,
+              },
+              (props) => h(Panel, { ...props, t: translate, variant: 'sidebar' }),
+            ),
+          )
+        }
+
+        // Same host as the Context card: a section in the right-side Session
+        // panel. order 5 places it right after the built-in Environment section
+        // until the reader drags it elsewhere.
+        ctx.slots.inject('conversation.session.panel.section', () =>
+          ctx.slots.register(
+            {
+              name: 'conversation.session.panel.section',
+              id: 'api-balance-monitor',
+              order: 5,
+              label: () => translate('title'),
+            },
+            (props) => h(Panel, { ...props, t: translate }),
+          ),
+        )
+
         ctx.slots.inject('conversation.session.header.utilities', () =>
           ctx.slots.register(
             {
@@ -1063,17 +1105,6 @@ window.__ModuleLoader__.load({
               order: 60,
             },
             (props) => h(Pill, { ...props, t: translate }),
-          ),
-        )
-
-        ctx.slots.inject('conversation.input.dock', () =>
-          ctx.slots.register(
-            {
-              name: 'conversation.input.dock',
-              id: 'api-balance-monitor',
-              order: 90,
-            },
-            (props) => h(Panel, { ...props, t: translate }),
           ),
         )
       },

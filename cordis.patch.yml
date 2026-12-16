@@ -3,7 +3,7 @@
 # module that renders the Session-header pill and its detail panel.
 - insert:
     - id: api-balance-monitor
-      name: 'dsh-api-balance-monitor'
+      name: '@local/api-balance-monitor'
       config:
         # Seconds between automatic polls. Minimum 15.
         refreshSeconds: 60

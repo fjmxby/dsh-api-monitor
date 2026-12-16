@@ -1,6 +1,6 @@
 {
-  "name": "dsh-api-balance-monitor",
-  "version": "1.0.0",
+  "name": "@local/api-balance-monitor",
+  "version": "1.0.3",
   "type": "module",
   "description": "Live API balance and usage readout in the DSH Session header.",
   "license": "MIT",
@@ -24,13 +24,14 @@
     "url": "https://github.com/fjmxby/dsh-api-balance-monitor/issues"
   },
   "engines": {
-    "dsh": "^0.2.2-rc.5"
+    "dsh": "^0.3.0-rc.2"
   },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
     "index.js",
@@ -49,7 +50,11 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session-panel",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
     }
   }
 }
