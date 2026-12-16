@@ -197,6 +197,10 @@ window.__ModuleLoader__.load({
     let detailVersion = 0
     /** True while our code calls the panel toggle (so the click listener knows). */
     let detailSelfClick = false
+    /** The toggle element our current switch state belongs to (changes by Session). */
+    let detailToggleId = null
+    /** Last pill press; older state is re-read from the DOM once presses are not rapid. */
+    let detailLastPress = 0
     /** The right-sidebar service adopted at activation; a saved sidebar tab still opens. */
     let sidebarRight
 
@@ -354,12 +358,31 @@ window.__ModuleLoader__.load({
     function openDetail(sessionId) {
       if (typeof document === 'undefined' || typeof sessionId !== 'string' || sessionId.length === 0) return
       ensureDetailStyle()
-      const toggle = detailPanelToggle(sessionId)
+      let toggle = detailPanelToggle(sessionId)
+      // The pill's session prop can lag one frame behind a Session switch.
+      // Fall back to the toggle actually on screen (there is only one header).
+      if (toggle === null) toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
       if (toggle === null) return
+      if (detailToggleId !== toggle.id) {
+        // A different Session owns the panel now: drop every switch and timer
+        // left over from the previous Session before reading this one.
+        detailToggleId = toggle.id
+        detailVersion += 1
+        detailClosingUntil = 0
+        detailPanelOpen = null
+        detailOpen = false
+        detailFocus = false
+        detailLastPress = 0
+        setDetailOpen(false)
+        setDetailFocus(false)
+      }
       // Only trust aria-expanded before our first press; after that the
       // estimate is updated synchronously on every press, even when React has
       // not painted the previous state yet.
-      if (detailPanelOpen === null) detailPanelOpen = toggle.getAttribute('aria-expanded') === 'true'
+      if (detailPanelOpen === null || Date.now() - detailLastPress > 300) {
+        detailPanelOpen = toggle.getAttribute('aria-expanded') === 'true'
+      }
+      detailLastPress = Date.now()
       const isOpen = detailPanelOpen
       const button = detailCollapseButton()
       const oursExpanded = button !== null && button.getAttribute('aria-expanded') === 'true'
@@ -1269,6 +1292,8 @@ window.__ModuleLoader__.load({
             setDetailFocus(false)
             setDetailOpen(false)
             detailPanelOpen = null
+            detailToggleId = null
+            detailLastPress = 0
             detailVersion += 1
             detailFocusStyle?.remove?.()
             detailFocusStyle = undefined
