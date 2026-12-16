@@ -126,6 +126,9 @@ function dispatchClick(target) {
     stopImmediatePropagation() {},
   }
   for (const handler of [...clickHandlers]) handler(event)
+  // React's own section-header handler runs after our capture listener when
+  // the latter did not cancel the click.
+  if (target === contextCollapseButton && !event.defaultPrevented) contextExpanded = !contextExpanded
   return event
 }
 
@@ -368,6 +371,66 @@ pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 600))
 if (panelOpen || detailOpenActive || detailFocusActive) throw new Error('the rapid-press sequence did not finish in the closed state')
 console.log(`[${lang}] rapid presses keep toggling in parity and never leak Context: ok`)
+
+// ---- 2f) solo → Context title when Context was collapsed → expands and joins
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || !detailOpenActive || !detailFocusActive) throw new Error('solo view did not open for the collapsed-Context test')
+contextExpanded = false
+dispatchClick(contextCollapseButton)
+if (detailFocusActive) throw new Error('clicking a collapsed Context title did not leave focus mode')
+if (!contextExpanded) throw new Error('the collapsed Context title did not expand')
+if (!detailOpenActive) throw new Error('the balance section vanished when Context expanded')
+console.log(`[${lang}] collapsed Context joins the solo balance view: ok`)
+userClickPanelToggle()
+await new Promise((resolve) => setTimeout(resolve, 500))
+
+// ---- 2g) our own header collapses the section; the pill re-expands rather than closing
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+sectionCollapsed = true
+const beforeReopenClicks = sectionClicks
+pill.props.onClick()
+if (sectionCollapsed) throw new Error('the pill did not re-expand our collapsed section')
+if (!panelOpen || !detailOpenActive || !detailFocusActive) throw new Error('re-expanding our section should keep the solo panel open')
+if (sectionClicks !== beforeReopenClicks + 1) throw new Error('the pill should expand our section through its own header')
+console.log(`[${lang}] pill expands our collapsed header instead of closing: ok`)
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 600))
+
+// ---- 2h) both open: clicking Context's title collapses Context; the pill then hides only ours
+userClickPanelToggle()
+if (!panelOpen) throw new Error('the panel did not open for the both-open collapse test')
+pill.props.onClick()
+if (!detailOpenActive || detailFocusActive) throw new Error('the both-open state was not reached')
+// Not in focus mode: our capture listener must let Context's own toggle run.
+contextExpanded = true
+dispatchClick(contextCollapseButton)
+if (contextExpanded) throw new Error('Context did not collapse from its own title in the both-open state')
+pill.props.onClick()
+if (detailOpenActive) throw new Error('the pill did not hide only the balance section after Context collapsed')
+if (!panelOpen) throw new Error('hiding the balance section closed a Context panel')
+userClickPanelToggle()
+await new Promise((resolve) => setTimeout(resolve, 400))
+console.log(`[${lang}] Context can collapse normally when both are open: ok`)
+
+// ---- 2i) solo → panel's own toggle closes without leaking Context; next open is Context-only
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || !detailFocusActive) throw new Error('solo view did not open for the panel-toggle test')
+userClickPanelToggle()
+if (panelOpen) throw new Error('the panel toggle did not close the solo panel')
+if (!detailFocusActive) throw new Error('focus mode lifted before the panel-toggle close transition finished')
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (detailFocusActive || detailOpenActive) throw new Error('focus or the balance switch outlived the panel-toggle close')
+userClickPanelToggle()
+if (!panelOpen) throw new Error('the panel toggle did not reopen the panel')
+if (detailOpenActive || detailFocusActive) throw new Error('reopening from the panel toggle should show Context only')
+pill.props.onClick()
+if (!detailOpenActive || detailFocusActive) throw new Error('the pill did not add the balance section beside Context')
+console.log(`[${lang}] panel toggle closes solo safely and reopens Context-only: ok`)
+userClickPanelToggle()
+await new Promise((resolve) => setTimeout(resolve, 400))
 
 // ---- 3) the section body renders the detail panel
 const open = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })

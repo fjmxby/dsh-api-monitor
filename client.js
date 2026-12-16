@@ -1235,6 +1235,21 @@ window.__ModuleLoader__.load({
             if (Date.now() < detailClosingUntil) return
             const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
             const open = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
+            if (toggle !== null) {
+              if (detailToggleId === null) detailToggleId = toggle.id
+              else if (detailToggleId !== toggle.id) {
+                // A Session switch happened without a pill press: start the
+                // new Session with this plugin's switch off instead of leaving
+                // the previous Session's solo state on the shared panel.
+                detailToggleId = toggle.id
+                detailVersion += 1
+                detailClosingUntil = 0
+                detailOpen = false
+                detailFocus = false
+                setDetailOpen(false)
+                setDetailFocus(false)
+              }
+            }
             detailPanelOpen = open
             if (!open || detailSection() === null) {
               if (detailFocus) setDetailFocus(false)
@@ -1268,8 +1283,24 @@ window.__ModuleLoader__.load({
                   // the store, while aria-expanded repaints a tick later. Keep
                   // our estimate ahead of that repaint so a quick pill press
                   // right after does not read the stale attribute.
-                  const wasOpen = toggleHit.getAttribute('aria-expanded') === 'true'
+                  // Prefer our estimate: a pill press just before this click
+                  // may already have toggled the store without repainting.
+                  const wasOpen = detailPanelOpen === null
+                    ? toggleHit.getAttribute('aria-expanded') === 'true'
+                    : detailPanelOpen
                   detailPanelOpen = !wasOpen
+                  if (!wasOpen && (detailFocus || detailOpen)) {
+                    // Opening the panel by its own toggle means a Context
+                    // view: drop any leftover solo/balance switch right away
+                    // (for example while a previous close transition is still
+                    // waiting) instead of showing the balance for a moment.
+                    detailVersion += 1
+                    detailClosingUntil = 0
+                    detailOpen = false
+                    detailFocus = false
+                    setDetailOpen(false)
+                    setDetailFocus(false)
+                  }
                   if (detailFocus && wasOpen) {
                     // Solo panel closed from its own toggle: keep Context
                     // hidden through the transition before lifting focus.
@@ -1286,9 +1317,15 @@ window.__ModuleLoader__.load({
             }
             setTimeout(syncPanelState, 350)
           }
+          const onKeyDown = (event) => {
+            // Escape can close an overlay Session panel without a click.
+            if (event.key === 'Escape' && detailFocus) setTimeout(syncPanelState, 350)
+          }
           document.addEventListener('click', onClick, true)
+          document.addEventListener('keydown', onKeyDown, true)
           return () => {
             document.removeEventListener('click', onClick, true)
+            document.removeEventListener('keydown', onKeyDown, true)
             setDetailFocus(false)
             setDetailOpen(false)
             detailPanelOpen = null
