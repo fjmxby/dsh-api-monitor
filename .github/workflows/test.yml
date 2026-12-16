@@ -14,4 +14,5 @@ jobs:
         with:
           node-version: 22
       # No dependencies and no build step: the suite is plain Node.
+      # 无依赖、无构建步骤：测试直接用 Node 运行。
       - run: npm test

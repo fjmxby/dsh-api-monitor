@@ -1,0 +1,120 @@
+# dsh-api-monitor
+
+[English](README.md) | **简体中文**
+
+一个面向 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）的插件包：把当前模型所用 API 的余额常驻在会话头部，不必等到聊到一半才发现账户余额不足。
+
+会话头部会多出一个小胶囊，只显示一个数字：
+
+- 钱包类服务商显示 `¥12.34` / `$99.24`；
+- 额度窗口类服务商显示 `5h 已用 3%` —— 百分比表示**已用**，不是剩余；
+- 当前模型对应的账户无法读取、退回到你持有的另一个账户时显示 `↪ ¥12.34`；
+- 读不到任何数字时显示 `—`，悬停提示里写明原因。
+
+点击胶囊会以专注模式打开右侧会话面板：只显示余额分栏，环境、上下文等其他分栏保持各自的状态并在此视图中隐藏。再点一次胶囊即可把面板收回。这个分栏本身也在面板的可折叠列表中，正常打开面板时可以像其他分栏一样折叠、拖动和排序：
+
+- **余额** —— 每个币种的总额以及充值/赠送拆分；额度窗口类服务商每个窗口一条进度条，显示已用百分比和带日期的重置时间。
+- **消耗** —— 今日、最近一小时和近 7 天的消耗，附 24 小时曲线及其采样跨度。
+- **Token** —— 本会话的未缓存输入、输出及缓存命中占比，加上今日全设备总量。
+
+`刷新` 会立即重新读取服务商；否则 Host 每分钟轮询一次。当有多个账户可读时，标题下方的一排 tab 用于切换，第一个 tab 恢复为跟随当前模型。
+
+## 数据怎么来的
+
+账户跟随**你当前会话正在使用模型对应的服务商**，从该会话的请求上下文读取；只有该会话的服务商没有对应路由时，才使用部署默认值。切换模型就会切换所监视的账户。
+
+| 服务商 | 接口 | 形态 |
+| --- | --- | --- |
+| `opencodego`（OpenCode Zen Go） | `GET https://opencode.ai/zen/go/v1/usage` | 额度窗口 |
+| `deepseek` / `deepseek-official` | `GET https://api.deepseek.com/user/balance` | 钱包 |
+| `deepseek-account` | 已登录的 DSH 账号服务 | 钱包 |
+| 声明为 `shape: openai-billing` 的中转站 | `{url}/dashboard/billing/subscription` 和 `/usage` | 钱包（总额减已用） |
+| 你在 `providers` 下声明的任何服务商 | 你填的 `url` | 钱包或额度窗口 |
+
+密钥在每次轮询时通过 DSH 凭据服务解析，永远不会到达浏览器。Client 端只访问一个同源的 Host 路由，所以不需要 CORS 设置、代理或页面里的 token。读取失败一定显示原因，绝不显示为 0 余额。
+
+## 安装
+
+要求 DSH `^0.3.0-rc.2`（`engines.dsh`）。
+
+```text
+插件 → 添加插件
+```
+
+然后填以下任意一种：
+
+- `https://github.com/fjmxby/dsh-api-monitor` —— 本仓库；
+- 本地 checkout 的绝对路径。
+
+包尚未发布到 npm。manifest 名是 `dsh-api-monitor`，与仓库名、客户端模块 id、插件行名一致，因此通过 GitHub 地址或本地目录安装时都使用这个名字。
+
+同样的安装 spec 也适用于 `plugin_manager` 工具的 `install_bundle` 动作。插件行显示为 **API 余额与用量** / **API balance and usage**，安装后默认启用。
+
+DSH 0.3 以包名作为 client module graph 的键：`package.json` 的 `name`、`client.js` 里的浏览器模块 id，以及插件行的 `name` 必须一致。本仓库在这些地方都是 `dsh-api-monitor`。如果你 fork 后改名，需要一起改。
+
+## 配置
+
+插件所需的全部配置都在插件行的 `config` 中：
+
+```yaml
+- id: dsh-api-monitor
+  name: 'dsh-api-monitor'
+  config:
+    refreshSeconds: 60   # 轮询间隔秒数，最小 15
+    provider: auto       # 或 'deepseek-official'、'deepseek-account'、'opencodego'、自定义 id
+    providers:           # 额外声明的服务商
+      my-relay:
+        label: My relay
+        shape: money
+        url: https://relay.example.com/v1/balance
+        keyRef: MY_RELAY_API_KEY
+        parse:
+          wallets: data.wallets
+          total: total
+          granted: granted
+          toppedUp: topped_up
+          currency: currency
+```
+
+`parse` 路径用点号分隔，缺省会回退到 DeepSeek 的字段名；所以已经返回 `balance_infos` 的接口只需要 `url` 和 `keyRef`。`shape: windows` 读取按窗口返回百分比的响应，其 `parse` 字段为 `windows`、`key`、`label`、`percent`、`resetsAt`。
+
+`shape: openai-billing` 读取 one-api / new-api 中转站回答的 OpenAI 旧账单接口——`{url}/dashboard/billing/subscription` 返回美元总额，`{url}/dashboard/billing/usage` 返回以分为单位的已用金额——并显示差额。这些中转站会忽略 usage 接口的日期范围，所以这个数字是生命周期累计消耗；如果某个中转站不一样，可用 `totalField`、`usageField`、`usageInCents: false` 和 `currency` 覆盖默认假设。
+
+```yaml
+      my-relay:
+        label: My relay
+        shape: openai-billing
+        url: https://relay.example.com/v1
+        keyRef: MY_RELAY_API_KEY
+```
+
+`keyRef` 是 DSH 凭据库（`$DSH_HOME/.credentials.yaml` 的 `refs:`）里的条目名，不是密钥本身。
+
+## 已知限制
+
+- **消耗来自余额采样，不是用量接口。** 多数服务商不提供用量 API，所以插件在每次轮询时记录余额并把下降量累加。充值不会被误当作负消耗，但单次轮询间隔内的消耗无法再细分，历史也从第一次轮询开始。历史保留 14 天；曲线至少需要两个采样点。
+- **今日 token 总量是尽力而为。** 活跃会话由内存日志汇总；今天创建但已不活跃的会话通过 session query 读取，预算 2.5 秒；预算耗尽时面板会提示。
+- **一行同一时间只观察一个账户。** 用 tab 行切换；在行配置里设置 `provider:` 可在启动时固定另一个账户。
+- 两个共享同一个 `$DSH_HOME` 的 DSH 实例会写同一份采样账本，后写者覆盖前者；另一个实例采集的样本可能丢失。
+
+## 开发
+
+无需依赖、无需构建。测试用纯 Node 运行，覆盖服务商解析、凭据处理、账本消耗算法，以及用最小 React shim 运行真实浏览器端代码：
+
+```sh
+npm test
+# 或单独运行
+node test/smoke.mjs
+node test/client-render.mjs test/sample-windows.json
+node test/client-render.mjs test/sample-money.json
+```
+
+`node test/host-live.mjs auto` 会用本机凭据对真实端点跑完整 Host 流程——可选，只打印 payload，不打印密钥。详见 [test/README.zh-CN.md](test/README.zh-CN.md)。
+
+## 详细说明
+
+[docs/DETAIL.zh-CN.md](docs/DETAIL.zh-CN.md) 更详细地介绍面板、服务商解析、限制以及全部配置项。英文版见 [docs/DETAIL.md](docs/DETAIL.md)。
+
+## License
+
+[MIT](LICENSE)

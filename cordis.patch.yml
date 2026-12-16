@@ -1,3 +1,5 @@
+# API balance monitor：一条 Host 行，定时轮询当前模型服务商的余额/用量接口，
+# 并把结果提供给浏览器端；Client 模块负责渲染会话头部胶囊与详情面板。
 # API balance monitor: one Host row that polls the current model provider's
 # balance/usage endpoint and serves it to the browser half, plus the Client
 # module that renders the Session-header pill and its detail panel.
@@ -5,13 +7,19 @@
     - id: dsh-api-monitor
       name: 'dsh-api-monitor'
       config:
+        # 自动轮询的间隔秒数，最小 15。
         # Seconds between automatic polls. Minimum 15.
         refreshSeconds: 60
+        # 'auto' 跟随你当前所看会话的模型（没有再回退到部署默认值）。也可以填
+        # 服务商 id，如 'deepseek-official' / 'deepseek-account' / 'opencodego'，
+        # 或下面 `providers` 里的键，以固定另一个账户。
         # 'auto' follows the model of the Session in front of you (falling back
         # to the deployment default). Set a provider id such as
         # 'deepseek-official' / 'deepseek-account' / 'opencodego', or one of the
         # keys under `providers` below, to pin a different account.
         provider: auto
+        # 声明任何你了解其余额接口的额外服务商。缺失的映射字段会回退到内置
+        # 路由使用的字段名。
         # Declare any additional vendor whose balance endpoint you know.
         # Absent mapping fields fall back to the names the built-in routes use.
         #   providers:
@@ -22,9 +30,14 @@
         #       keyRef: MY_RELAY_API_KEY
         #       parse: { wallets: data.wallets, total: total, granted: granted, toppedUp: topped_up, currency: currency }
         #
+        # `shape: windows` 改为读取按窗口返回百分比的响应（字段：windows、key、
+        # label、percent、resetsAt）。
         # `shape: windows` reads a percent-per-window response instead (keys:
         # windows, key, label, percent, resetsAt).
         #
+        # `shape: openai-billing` 读取 one-api / new-api 中转站回答的 OpenAI 旧账单
+        # 接口——{url}/dashboard/billing/subscription 加 .../usage——显示
+        # hard_limit_usd 减 total_usage。
         # `shape: openai-billing` reads the OpenAI legacy billing pair that
         # one-api / new-api relays answer — {url}/dashboard/billing/subscription
         # plus .../usage — and shows hard_limit_usd minus total_usage.

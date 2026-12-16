@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "API balance monitor",
-    "description": "Shows the current model provider's API balance and usage as a pill in the Session header. The pill opens a panel with wallet balance, consumed spend for today, the last hour and the last seven days, a 24-hour spend chart, quota windows with their reset times, and token totals for this session and for today.",
+    "description": "Shows the current model provider's API balance and usage as a pill in the Session header. Click the pill to open the right-side Session panel in focus mode with only the balance section — wallet balance, spend for today, the last hour and the last seven days, a 24-hour chart, quota windows with reset times, and token totals for this session and today. Click again to retract the panel.",
     "detail": "docs/DETAIL.md"
   }
 }

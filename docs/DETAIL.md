@@ -1,5 +1,7 @@
 # API balance monitor
 
+**English** | [简体中文](DETAIL.zh-CN.md)
+
 Keeps the balance of the API behind your current model visible without leaving
 the conversation.
 
@@ -81,8 +83,6 @@ Everything the plugin needs is in the row's `config`:
 ```yaml
 - id: dsh-api-monitor
   # Must equal the installed package name and the client module id in client.js.
-  # This checkout is linked as dsh-api-monitor; the published npm name
-  # is dsh-api-monitor.
   name: 'dsh-api-monitor'
   config:
     refreshSeconds: 60      # poll interval, minimum 15

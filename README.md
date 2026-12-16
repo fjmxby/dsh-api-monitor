@@ -1,5 +1,7 @@
 # dsh-api-monitor
 
+**English** | [简体中文](README.zh-CN.md)
+
 A [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) bundle that keeps the
 balance of the API behind your current model visible in the Session header, so a
 conversation never dies because an account quietly ran out.
@@ -64,21 +66,18 @@ then paste one of:
 - `https://github.com/fjmxby/dsh-api-monitor` — this repository;
 - an absolute path to a checkout.
 
-The package is not published on npm yet. Its manifest name is
-`dsh-api-monitor` (the name this checkout is linked under locally),
-so a repository or directory install uses that name; the repository itself is
-named `dsh-api-monitor`.
+The package is not published on npm yet. Its manifest name is `dsh-api-monitor`
+— the same as the repository, the client module id, and the plugin row name —
+so a GitHub or directory install uses that name.
 
 The same specs work through the `plugin_manager` tool's `install_bundle`
 action. The row appears as **API balance and usage** / **API 余额与用量** and is
 enabled on install.
 
-DSH 0.3 requires the installed package name to equal the manifest `name` (the
-client module graph is keyed by package name, and the browser module id in
-`client.js` must match it). This machine links the checkout as
-`dsh-api-monitor`, so the manifest name, the `dsh.client` module id
-and the row `name` all use `dsh-api-monitor`. When installing under
-another name, those three must agree.
+DSH 0.3 keys the client-module graph by package name: `package.json` `name`,
+the browser module id in `client.js`, and the plugin row `name` must all agree.
+This checkout uses `dsh-api-monitor` in all those places. If you fork it under a
+different name, change them together.
 
 ## Configure
 
@@ -161,29 +160,16 @@ node test/client-render.mjs test/sample-money.json
 endpoints using this machine's credentials — optional, and it only prints the
 payload, never a secret. See [`test/README.md`](test/README.md).
 
-## 中文说明
+## 中文
 
-在会话头部显示**你正在聊的这个模型**所用 API 的余额与用量：钱包类服务商显示金额，
-额度窗口类显示“5h 已用 x%”，读不到就显示 `—` 并在提示里写明原因，绝不显示 0。
-点胶囊只展开余额这一栏（其他分栏保持原状态，不被拉出来），再点一次把侧面板收回；
-面板里可以看充值/赠送拆分、今日与近 7 天消耗、24 小时曲线、额度窗口重置时间，
-以及本会话和今日的 token 用量。
+完整中文文档：[README.zh-CN.md](README.zh-CN.md)。面板与全部配置项的详细说明见
+[docs/DETAIL.zh-CN.md](docs/DETAIL.zh-CN.md)。
 
-安装：`插件 → 添加插件`，填仓库地址（`https://github.com/fjmxby/dsh-api-monitor`）
-或本地目录。包还没发 npm；manifest 名是 `dsh-api-monitor`，仓库名叫
-`dsh-api-monitor`。
-要求 DSH `^0.3.0-rc.2`。DSH 0.3 要求安装名、`package.json` 的 `name`、
-`client.js` 里的模块 id 和插件行的 `name` 四者一致；本机以
-`dsh-api-monitor` 链接安装，所以这四处都是它。
+## Detailed reference
 
-配置：在插件行的 `config.providers` 里声明你自己的服务商。内置支持
-opencodego、DeepSeek 官方 API、DSH 登录账号；其它 one-api / new-api 中转站用
-`shape: openai-billing`（读 `hard_limit_usd` 减 `total_usage`），其它自建接口用
-`shape: money` 或 `shape: windows` 配 `parse` 映射。`keyRef` 填凭据库里的键名，
-不是密钥本身。
-
-限制：消耗是按两次采样的余额差累加出来的，不是服务商的用量接口；历史保留 14 天；
-今日 token 统计是尽力而为。
+[docs/DETAIL.md](docs/DETAIL.md) covers the panel, provider resolution, limits,
+and every configuration field in more depth. A Chinese version is at
+[docs/DETAIL.zh-CN.md](docs/DETAIL.zh-CN.md).
 
 ## License
 
