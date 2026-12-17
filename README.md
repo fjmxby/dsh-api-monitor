@@ -46,6 +46,11 @@ When there is no room to dock the Session panel (a narrow window, a right
 sidebar open) it shows as an overlay; clicking outside it — the pill included —
 dismisses it, so pressing the pill again simply closes the panel.
 
+A **×** pinned to the panel's top-right corner closes the balance section and
+the Context section together — the whole Session panel — whether the balance is
+alone or shown beside Context. The floating copy on global pages keeps its own
+Collapse control.
+
 The hourly charts (Spend over the last 24 hours, and the rolling window's
 used-% over the last 24 hours) draw a gray peak-height track behind every hour
 with a single-colour value bar in front. Hover a column to see that hour's

@@ -41,6 +41,12 @@ list icon to the left of the pill).
 - When the panel shows as an overlay — no room to dock, e.g. a right sidebar is
   open — a click outside it (the pill included) dismisses the panel, so a
   second pill press then simply closes it instead of reopening the panel.
+- The **×** pinned to the panel's top-right corner closes the balance section
+  and dsh-context's Context section together: the whole Session panel goes
+  away, from the balance-only view and from the both-shown view. A docked
+  panel is closed through its own toggle; an overlay panel has already
+  dismissed itself on the press outside it, so the × only resets the switches.
+  The floating copy on global pages keeps its own Collapse control.
 
 The balance section can also be collapsed, dragged, and reordered like the others:
 

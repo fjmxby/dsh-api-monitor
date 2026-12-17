@@ -26,6 +26,8 @@ let detailDockActive = false
 let focusStyles = 0
 let contextExpanded = true
 const clickHandlers = []
+// The × this plugin pins to the Session panel's top-right corner.
+const closeButtons = []
 // What the main area shows: the Chat view (Session panel seat available), a
 // global page (Context Insights / Plugins — no Session header), or another
 // Conversation view (trajectory … — its toggle is disabled).
@@ -81,6 +83,12 @@ const sectionNode = {
     scrolled = true
   },
 }
+const panelNode = {
+  clientWidth: 318,
+  getBoundingClientRect() {
+    return { top: 12, left: 1500, right: 1830, bottom: 900, width: 330, height: 888 }
+  },
+}
 globalThis.document = {
   documentElement: {
     lang,
@@ -101,6 +109,12 @@ globalThis.document = {
     },
   },
   visibilityState: 'visible',
+  body: {
+    appendChild(node) {
+      closeButtons.push(node)
+      node.isConnected = true
+    },
+  },
   addEventListener(type, handler, capture) {
     if (type === 'click' && capture === true) clickHandlers.push(handler)
   },
@@ -109,6 +123,35 @@ globalThis.document = {
     if (index >= 0) clickHandlers.splice(index, 1)
   },
   createElement(tag) {
+    if (tag === 'button') {
+      const attrs = {}
+      const handlers = {}
+      const node = {
+        tagName: 'BUTTON',
+        type: '',
+        title: '',
+        innerHTML: '',
+        textContent: '',
+        style: {},
+        isConnected: false,
+        setAttribute(name, value) {
+          attrs[name] = String(value)
+        },
+        getAttribute(name) {
+          return name in attrs ? attrs[name] : null
+        },
+        addEventListener(type, handler) {
+          ;(handlers[type] = handlers[type] || []).push(handler)
+        },
+        click() {
+          for (const handler of handlers.click || []) handler({ target: node })
+        },
+        remove() {
+          node.isConnected = false
+        },
+      }
+      return node
+    }
     return {
       tagName: tag,
       textContent: '',
@@ -122,6 +165,7 @@ globalThis.document = {
     return view === 'chat' && id === 'dsh-session-panel-toggle-s1' ? panelToggleNode : null
   },
   querySelector(selector) {
+    if (selector === '[data-session-panel]') return view === 'chat' && panelOpen ? panelNode : null
     if (selector === '[data-session-panel-section="dsh-api-monitor"]') return view === 'chat' && panelOpen ? sectionNode : null
     if (selector === '[data-session-panel-section="dsh-context"] [data-section-collapse]') {
       return view === 'chat' && panelOpen ? contextCollapseButton : null
@@ -357,6 +401,36 @@ if (panelOpen) throw new Error('the pill reopened the overlay that had already d
 if (detailOpenActive || detailFocusActive) throw new Error('the dismissed overlay left the balance switch on')
 if (toggleClicks !== togglesBeforeDismiss) throw new Error('the pill clicked the toggle after the overlay had already closed')
 console.log(`[${lang}] pill closes an overlay panel that dismissed itself: ok`)
+
+// ---- 2b3) the × pinned to the panel's top-right corner closes the balance and Context together
+if (closeButtons.length !== 1) throw new Error(`expected one panel × button, got ${closeButtons.length}`)
+const panelCloseButton = closeButtons[0]
+if (!panelCloseButton.getAttribute('aria-label')) throw new Error('the panel × has no accessible label')
+if (panelCloseButton.style.display !== 'none') throw new Error('the × is visible while the panel is closed')
+userClickPanelToggle() // Context alone
+pill.props.onClick() // add the balance section → both show
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || !detailOpenActive || detailFocusActive) throw new Error('both views did not open for the × test')
+if (panelCloseButton.style.display !== 'inline-flex') throw new Error('the × is not shown on the open panel')
+if (panelCloseButton.style.top !== '18px' || panelCloseButton.style.left !== '1788px') {
+  throw new Error(`the × is not pinned to the panel's top-right corner: ${panelCloseButton.style.top} ${panelCloseButton.style.left}`)
+}
+const togglesBeforeClose = toggleClicks
+panelCloseButton.click()
+if (panelOpen) throw new Error('the × did not close the panel')
+if (detailOpenActive || detailFocusActive) throw new Error('the × left the balance switch on')
+if (toggleClicks !== togglesBeforeClose + 1) throw new Error('the × did not press the panel toggle once to close the docked panel')
+if (panelCloseButton.style.display !== 'none') throw new Error('the × stayed visible after the panel closed')
+// Solo view: the × closes the panel and keeps Context hidden through the close transition.
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || !detailFocusActive) throw new Error('solo view did not open for the × test')
+panelCloseButton.click()
+if (panelOpen || detailOpenActive) throw new Error('the × did not close the solo panel')
+if (!detailFocusActive) throw new Error('the × lifted focus before the panel finished closing')
+await new Promise((resolve) => setTimeout(resolve, 550))
+if (detailFocusActive) throw new Error('focus outlived the closed panel after the ×')
+console.log(`[${lang}] × closes the balance and Context panel together: ok`)
 
 // ---- 2c) the panel's own toggle shows Context alone; the pill adds ours; the pill again hides only ours
 userClickPanelToggle()

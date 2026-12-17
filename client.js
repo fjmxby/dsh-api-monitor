@@ -62,6 +62,7 @@ window.__ModuleLoader__.load({
         used: '已用',
         refresh: '刷新',
         close: '收起',
+        closePanel: '关闭面板（余额和上下文）',
         loading: '读取中…',
         loadingDetail: '正在读取用量…',
         updated: '更新于',
@@ -119,6 +120,7 @@ window.__ModuleLoader__.load({
         used: 'Used',
         refresh: 'Refresh',
         close: 'Collapse',
+        closePanel: 'Close the panel (balance and Context)',
         loading: 'Reading…',
         loadingDetail: 'Reading the current usage…',
         updated: 'Updated',
@@ -185,6 +187,10 @@ window.__ModuleLoader__.load({
     /** Pill-solo mode: other sections are hidden except dsh-context's header. */
     let detailFocus = false
     let detailFocusStyle
+    /** The × pinned to the Session panel's top-right corner (closes balance and Context). */
+    let detailCloseButton = null
+    /** Paints the × after a panel or switch change; set by the visibility effect. */
+    let detailClosePaint = null
     /** Keep focus through the panel's close transition so Context cannot flash. */
     let detailClosingUntil = 0
     /**
@@ -337,7 +343,12 @@ window.__ModuleLoader__.load({
         // A global page (Context Insights, …) has no Session panel column:
         // keep the balance panel afloat on the right and leave it room.
         'html[data-dsh-api-monitor-dock] [data-global-panel] { padding-right: 384px; }\n' +
-        'html[data-dsh-api-monitor-dock] [data-global-panel] > * { min-width: 0; }'
+        'html[data-dsh-api-monitor-dock] [data-global-panel] > * { min-width: 0; }\n' +
+        // The × pinned to the Session panel's top-right corner (shown by paintCloseButton).
+        '[data-dsh-api-monitor-close] { position: fixed; z-index: 60; display: none; align-items: center; justify-content: center;' +
+        ' width: 24px; height: 24px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent;' +
+        ' color: var(--dsw-alias-label-secondary); cursor: pointer; line-height: 1; }\n' +
+        '[data-dsh-api-monitor-close]:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }'
       document.head.appendChild(style)
       detailFocusStyle = style
     }
@@ -351,6 +362,7 @@ window.__ModuleLoader__.load({
       } else {
         document.documentElement.removeAttribute(DETAIL_OPEN_ATTR)
       }
+      if (typeof detailClosePaint === 'function') detailClosePaint()
     }
 
     function setDetailFocus(on) {
@@ -380,6 +392,47 @@ window.__ModuleLoader__.load({
       setDetailFocus(false)
       setDockFloating(false)
       detailMadeFloating = false
+    }
+
+    /**
+     * The × in the Session panel's top-right corner: switches the balance
+     * section off and closes the whole panel, dsh-context's Context section
+     * included. A docked panel is closed through its own toggle; an overlay
+     * panel has already dismissed itself on the pointerdown that started this
+     * click (the × sits outside the panel), so only the switches are reset.
+     */
+    function closeDetailPanel() {
+      if (typeof document === 'undefined') return
+      const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
+      detailVersion += 1
+      detailLastPress = 0
+      detailClosingUntil = 0
+      const wasFocus = detailFocus
+      setDetailOpen(false)
+      detailPanelOpen = false
+      detailMadeFloating = false
+      if (toggle !== null && toggle.getAttribute('aria-expanded') === 'true') {
+        if (wasFocus) {
+          // Solo view: keep Context hidden through the close transition, as
+          // the pill does when it retracts the panel.
+          detailClosingUntil = Date.now() + DETAIL_CLOSE_MS
+          const version = detailVersion
+          setTimeout(() => {
+            if (version === detailVersion) setDetailFocus(false)
+          }, DETAIL_CLOSE_MS)
+        } else {
+          setDetailFocus(false)
+        }
+        detailSelfClick = true
+        try {
+          toggle.click()
+        } finally {
+          detailSelfClick = false
+        }
+      } else {
+        setDetailFocus(false)
+      }
+      if (typeof detailClosePaint === 'function') detailClosePaint()
     }
 
     function useDockFloating() {
@@ -528,6 +581,7 @@ window.__ModuleLoader__.load({
           const current = detailCollapseButton()
           if (current !== null && current.getAttribute('aria-expanded') !== 'true') current.click()
           detailSection()?.scrollIntoView?.({ block: 'nearest' })
+          if (typeof detailClosePaint === 'function') detailClosePaint()
           return
         }
         tries += 1
@@ -1481,7 +1535,53 @@ window.__ModuleLoader__.load({
         ctx.effect(() => {
           if (typeof document === 'undefined') return
           ensureDetailStyle()
+
+          // The × at the Session panel's top-right corner. It lives on the
+          // body (not inside the panel) so the panel's scroll and its slide-in
+          // animation cannot carry it away; its place is read from the panel's
+          // own box each time the panel or the window changes.
+          const paintCloseButton = () => {
+            const button = detailCloseButton
+            if (button === null || button === undefined) return
+            const label = translate('closePanel')
+            button.setAttribute('aria-label', label)
+            button.title = label
+            const panel = detailOpen ? document.querySelector('[data-session-panel]') : null
+            if (panel === null || typeof panel.getBoundingClientRect !== 'function') {
+              button.style.display = 'none'
+              return
+            }
+            const rect = panel.getBoundingClientRect()
+            // clientWidth leaves out the scrollbar gutter and the border, so
+            // the × sits inside the content edge, level with the first title row.
+            const contentRight = rect.left + panel.clientWidth
+            button.style.display = 'inline-flex'
+            button.style.top = `${Math.round(rect.top + 6)}px`
+            button.style.left = `${Math.round(contentRight - 6 - 24)}px`
+          }
+          const ensureCloseButton = () => {
+            if (detailCloseButton !== null) return
+            if (typeof document.body === 'undefined' || document.body === null || typeof document.body.appendChild !== 'function') return
+            const button = document.createElement('button')
+            button.type = 'button'
+            button.setAttribute('data-dsh-api-monitor-close', '')
+            button.setAttribute('aria-label', translate('closePanel'))
+            button.title = translate('closePanel')
+            button.innerHTML =
+              '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:block"><path d="M2.2 2.2l7.6 7.6M9.8 2.2l-7.6 7.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+            button.addEventListener('click', closeDetailPanel)
+            document.body.appendChild(button)
+            detailCloseButton = button
+          }
+          ensureCloseButton()
+          detailClosePaint = paintCloseButton
+          const onPanelResize = () => paintCloseButton()
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('resize', onPanelResize)
+          }
+
           const syncPanelState = () => {
+            paintCloseButton()
             if (Date.now() < detailClosingUntil) return
             const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
             if (toggle === null || toggle.getAttribute('aria-disabled') === 'true') {
@@ -1641,6 +1741,7 @@ window.__ModuleLoader__.load({
           let dockTimer = 0
           const checkSection = () => {
             dockTimer = 0
+            paintCloseButton()
             if (!detailOpen && !dockFloating) return
             const present = detailSection() !== null
             if (present === sectionWasPresent) return
@@ -1659,6 +1760,9 @@ window.__ModuleLoader__.load({
           return () => {
             document.removeEventListener('click', onClick, true)
             document.removeEventListener('keydown', onKeyDown, true)
+            if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+              window.removeEventListener('resize', onPanelResize)
+            }
             observer?.disconnect()
             if (dockTimer !== 0) clearTimeout(dockTimer)
             setDetailFocus(false)
@@ -1669,6 +1773,9 @@ window.__ModuleLoader__.load({
             detailToggleId = null
             detailLastPress = 0
             detailVersion += 1
+            detailClosePaint = null
+            detailCloseButton?.remove?.()
+            detailCloseButton = null
             detailFocusStyle?.remove?.()
             detailFocusStyle = undefined
           }

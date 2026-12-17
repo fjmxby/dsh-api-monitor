@@ -3,6 +3,17 @@
 Notable changes to **dsh-api-monitor**. Dates are YYYY-MM-DD.
 中文版：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## 1.1.15 — 2026-12-17
+
+- The Session panel now has a × pinned to its top-right corner: one click turns
+  the balance section off and closes the whole panel, dsh-context's Context
+  section included — from the balance-only view and when both are showing.
+- A docked panel is closed through its own toggle; an overlay panel has already
+  dismissed itself on the outside press that starts the click, so the × only
+  resets the switches. In the balance-only view Context stays hidden through
+  the closing transition.
+- The floating copy on global pages keeps its existing Collapse control.
+
 ## 1.1.14 — 2026-12-17
 
 - Fixed clicking the balance pill a second time doing nothing (the panel stayed
