@@ -590,6 +590,27 @@ if (hoverLabels.every((label) => !/Used|已用|Spend|消耗|¥/.test(label))) {
 if (!/峰值|peak/i.test(panelText)) throw new Error('the hourly chart caption does not name the peak')
 console.log(`[${lang}] hourly chart: 24 gray peak tracks + hover labels, e.g. ${hoverLabels[hoverLabels.length - 1]}`)
 
+// ---- 3c) quota-window rows wrap at the narrow panel width instead of scrolling sideways
+if (payload.balance?.shape === 'windows') {
+  const windowRows = find(
+    open,
+    (node) =>
+      node.type === 'div' &&
+      node.props?.style?.display === 'flex' &&
+      node.props?.style?.flexWrap === 'wrap' &&
+      /(滚动|Rolling) 5h/.test(collectText(node).join('')),
+  )
+  if (windowRows.length === 0) {
+    throw new Error('the quota-window row should wrap instead of forcing a horizontal scrollbar')
+  }
+  for (const child of windowRows[0].props.children) {
+    if (child !== null && child !== undefined && child.props?.style?.whiteSpace === 'nowrap' && child.props.style.width !== undefined) {
+      throw new Error('the quota-window row still pins a fixed width that can overflow the 300px panel')
+    }
+  }
+  console.log(`[${lang}] quota-window row wraps instead of forcing a horizontal scrollbar: ok`)
+}
+
 // ---- 4) the failure path
 routePayload = {
   ok: false,

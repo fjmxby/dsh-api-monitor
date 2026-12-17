@@ -776,7 +776,7 @@ window.__ModuleLoader__.load({
             background: 'var(--dsw-alias-border-l2)',
             overflow: 'hidden',
             flex: 1,
-            minWidth: 60,
+            minWidth: 40,
           },
         },
         h('div', {
@@ -899,7 +899,10 @@ window.__ModuleLoader__.load({
             'div',
             {
               key: window.key,
-              style: { display: 'flex', alignItems: 'center', gap: 10, padding: '3px 0', flexWrap: 'nowrap' },
+              // The reset time is allowed to drop to its own line when the
+              // panel is at its 300px minimum (or the copy is longer in
+              // English) instead of pushing a horizontal scrollbar into it.
+              style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 8, rowGap: 2, padding: '3px 0' },
             },
             h(
               'span',
@@ -907,7 +910,6 @@ window.__ModuleLoader__.load({
                 style: {
                   fontSize: 12,
                   color: 'var(--dsw-alias-label-secondary)',
-                  width: 52,
                   flexShrink: 0,
                   whiteSpace: 'nowrap',
                 },
@@ -920,7 +922,6 @@ window.__ModuleLoader__.load({
               {
                 style: {
                   fontSize: 12,
-                  width: 62,
                   textAlign: 'right',
                   fontVariantNumeric: 'tabular-nums',
                   color: 'var(--dsw-alias-label-primary)',
@@ -940,6 +941,7 @@ window.__ModuleLoader__.load({
                       color: 'var(--dsw-alias-label-secondary)',
                       flexShrink: 0,
                       whiteSpace: 'nowrap',
+                      marginLeft: 'auto',
                     },
                   },
                   `${t('resetsAt')} ${resetText(window.resetsAt, t)}`,

@@ -1,6 +1,6 @@
 {
   "name": "dsh-api-monitor",
-  "version": "1.1.12",
+  "version": "1.1.13",
   "type": "module",
   "description": "Live API balance and usage in the DSH Session header: the pill opens a balance panel with independent Context controls, and a floating copy of the panel stays visible on pages without the Session panel. / 在 DSH 会话头部实时显示 API 余额与用量：胶囊打开余额面板，与上下文分栏各自独立；没有会话面板的页面以浮动卡片保持可见。",
   "license": "MIT",

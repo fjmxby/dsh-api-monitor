@@ -3,6 +3,16 @@
 Notable changes to **dsh-api-monitor**. Dates are YYYY-MM-DD.
 中文版：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## 1.1.13 — 2026-12-17
+
+- Removed a horizontal scrollbar that showed up at the bottom of the narrow
+  Session panel once the balance section was on screen. The quota-window rows
+  no longer force a minimum width: the window label and used-% are no longer
+  fixed widths, the gaps are tighter, and the reset time can drop to its own
+  line when the panel is at its 300px minimum (or the copy is longer, as in
+  English).
+- The panel no longer overflows horizontally at the minimum panel width.
+
 ## 1.1.12 — 2026-12-17
 
 - Hourly charts (Spend over the last 24 hours, and the rolling window's used-%
