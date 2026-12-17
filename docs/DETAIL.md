@@ -16,20 +16,30 @@ The Session header gains a small pill with a state dot and one figure:
   row fell back to another account you hold;
 - `—` when the value cannot be read, with the reason in the tooltip.
 
-Click the pill to open the balance section on its own: the right-side Session
-panel shows only this section's content, with Context's title still visible to
-add with a click. The panel's own toggle shows Context without the balance
-section; the two switches are independent, and both appear together only when
-both were clicked. While the balance section is alone, the panel's own toggle
-(the list icon left of the pill) brings the full Session panel back — Context
-and the other sections join the balance section — instead of closing the panel.
-With both showing, the same toggle only folds the Context panel away and
-leaves the balance-only view open; pressing it again brings Context back.
-Clicking Context's title in the solo view brings Context in
-beside the balance card; clicking the pill again then hides only the balance
-section. When the pill opened the panel alone, a second click retracts the
-panel and keeps Context hidden through the closing transition. The section can
-also be collapsed, dragged, and reordered like the others:
+The balance section lives in the right-side **Session panel**, beside the
+built-in Environment section and dsh-context's Context section. Two switches
+share that panel and stay independent: the pill and the panel's own toggle (the
+list icon to the left of the pill).
+
+| You are looking at | Click the pill | Click the panel toggle |
+| --- | --- | --- |
+| Panel closed | Balance alone (solo view) | Context alone |
+| Balance alone | Panel retracts; focus stays until the close transition ends, so Context never flashes through | Context joins: the full Session panel (Environment, balance, Context, …) |
+| Balance + Context | Balance hides; Context stays | Context folds away; the balance panel stays open |
+| Context alone | Balance joins beside Context | Panel closes |
+
+- **Solo view** — only the balance section and the Context title show. Click the
+  Context title to expand it beside the balance section (a collapsed Context
+  expands too); the other sections come back as well.
+- With the balance switch on, the toggle flips Context (solo ↔ both). With the
+  balance switch off, it opens and closes the Context-only panel as before.
+- A Context section the reader folded by hand comes back expanded when the
+  toggle brings it back.
+- Closing the panel by any other route (Escape on an overlay panel, switching
+  Session) resets the balance switch too; a rapid mixed sequence of pill and
+  toggle presses stays in step.
+
+The balance section can also be collapsed, dragged, and reordered like the others:
 
 - **Balance / 额度使用** — total, plus the topped-up and granted split for each
   currency the account holds. Quota-window providers show one bar per window
@@ -45,6 +55,30 @@ also be collapsed, dragged, and reordered like the others:
 `刷新` re-reads the vendor immediately; otherwise the Host polls once a minute.
 When more than one account can be read, a row of tabs under the title switches
 between them; the first tab returns to following the current model provider.
+
+## Where the panel lives
+
+The browser half registers into these DSH client seats:
+
+| Seat | What it draws |
+| --- | --- |
+| `conversation.session.header.utilities` (id `dsh-api-monitor`, order 60) | the pill |
+| `conversation.session.panel.section` (id `dsh-api-monitor`, order 5) | the balance section in the Session panel |
+| `shell.overlay` (id `dsh-api-monitor-float`, order 50) | the floating copy used while the Session panel is not on screen |
+| `sidebar.right.pane.tab` + `sidebarRightTabs` (legacy) | the body of the old right-sidebar tab, so a saved layout still restores |
+
+`conversation.session.panel.section` is only rendered in the Chat view; the
+floating copy in `shell.overlay` takes over on global pages (Context Insights,
+Plugins, …) and on Conversation views without a panel seat (Trajectory, …).
+
+The browser half is a single `client.js` with no build step. It marks `<html>`
+with `data-dsh-api-monitor-open` (balance switch on),
+`data-dsh-api-monitor-focus` (solo view — hides the other sections except
+dsh-context's title) and `data-dsh-api-monitor-dock` (the floating copy is
+showing; global pages use it to reserve 384px on the right). The injected
+stylesheet only hides sections; other sections' own expand/collapse state is
+left as the reader set it (Context is expanded again only when the panel toggle
+brings it back).
 
 ## How a figure is obtained
 
@@ -132,3 +166,8 @@ is lifetime spend; `totalField`, `usageField`, `usageInCents: false` and
         url: https://relay.example.com/v1
         keyRef: MY_RELAY_API_KEY
 ```
+
+`keyRef` names an entry in the DSH credential store (`refs:` in
+`$DSH_HOME/.credentials.yaml`), not a literal key.
+
+Back to the [English README](../README.md) · [简体中文 README](../README.zh-CN.md) · [Changelog](../CHANGELOG.md) · [MIT License](../LICENSE)

@@ -15,19 +15,24 @@ The Session header gains a small pill with one figure:
   back to another account you hold;
 - `—` when no figure can be read, with the reason in the tooltip.
 
-Click it to open the balance section on its own: the right-side Session panel
-opens with only this section's content, and the Context title stays there so
-one more click adds it. The panel's own toggle shows Context without the
-balance section — the two switches are independent, and only clicking both
-puts them together in the same panel. While the balance section is alone, the
-panel's own toggle (the list icon left of the pill) brings the rest of the
-Session panel back — Context and the other sections join the balance section —
-instead of closing the panel. With both showing, pressing it again only folds
-the Context panel away — back to the balance-only view with the panel still
-open. Click the pill again to hide the balance
-section (or retract the panel when the pill opened it alone); Context never
-flashes through while that panel closes. The section also sits in that panel's
-roll-up list, so it can be collapsed, dragged, and reordered like the others:
+## Panel controls
+
+The pill and the Session panel's own toggle (the list icon to the left of the
+pill) are two independent switches on the same right-side panel.
+
+| You see | Click the pill | Click the toggle |
+| --- | --- | --- |
+| Panel closed | Balance alone | Context alone |
+| Balance alone | Panel retracts; Context never flashes through | Context joins: the full panel (Environment, balance, Context, …) |
+| Balance + Context | Balance hides; Context stays | Context folds away; the balance panel stays |
+| Context alone | Balance joins | Panel closes |
+
+In the balance-only view the Context title stays visible: click it to expand
+Context beside the balance section. Clicking the pill again hides the balance
+section, or retracts the panel when the pill opened it alone. A Context section
+you folded by hand comes back expanded when the toggle brings it back. The
+section also sits in the panel's roll-up list, so it can be collapsed, dragged,
+and reordered like the others:
 
 - **Balance** — total plus the topped-up / granted split per currency, or one
   bar per quota window with the consumed percent and a reset time carrying its
@@ -179,7 +184,9 @@ payload, never a secret. See [`test/README.md`](test/README.md).
 
 [docs/DETAIL.md](docs/DETAIL.md) covers the panel, provider resolution, limits,
 and every configuration field in more depth. A Chinese version is at
-[docs/DETAIL.zh-CN.md](docs/DETAIL.zh-CN.md).
+[docs/DETAIL.zh-CN.md](docs/DETAIL.zh-CN.md). See
+[CHANGELOG.md](CHANGELOG.md) for the version history and
+[test/README.md](test/README.md) for what the tests cover.
 
 ## License
 
