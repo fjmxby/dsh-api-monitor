@@ -47,6 +47,9 @@ list icon to the left of the pill).
   panel is closed through its own toggle; an overlay panel has already
   dismissed itself on the press outside it, so the × only resets the switches.
   The floating copy on global pages keeps its own Collapse control.
+  The × sits 40px in from the content's right edge so floating page tools at
+  the viewport's corner (e.g. a translation extension's button) cannot cover
+  it and swallow the click.
 
 The balance section can also be collapsed, dragged, and reordered like the others:
 

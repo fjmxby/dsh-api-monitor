@@ -1592,10 +1592,15 @@ window.__ModuleLoader__.load({
             const rect = panel.getBoundingClientRect()
             // clientWidth leaves out the scrollbar gutter and the border, so
             // the × sits inside the content edge, level with the first title row.
+            // It is inset a little further from the corner: floating page tools
+            // living at the viewport's top-right corner (a translation
+            // extension's button, say) would otherwise sit on top of the × and
+            // swallow the click. 40px clears that strip and still reads as the
+            // corner of the header.
             const contentRight = rect.left + panel.clientWidth
             button.style.display = 'inline-flex'
             button.style.top = `${Math.round(rect.top + 6)}px`
-            button.style.left = `${Math.round(contentRight - 6 - 24)}px`
+            button.style.left = `${Math.round(contentRight - 6 - 24 - 40)}px`
           }
           const ensureCloseButton = () => {
             if (detailCloseButton !== null) return

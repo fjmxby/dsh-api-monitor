@@ -414,7 +414,7 @@ pill.props.onClick() // add the balance section → both show
 await new Promise((resolve) => setTimeout(resolve, 150))
 if (!panelOpen || !detailOpenActive || detailFocusActive) throw new Error('both views did not open for the × test')
 if (panelCloseButton.style.display !== 'inline-flex') throw new Error('the × is not shown on the open panel')
-if (panelCloseButton.style.top !== '18px' || panelCloseButton.style.left !== '1788px') {
+if (panelCloseButton.style.top !== '18px' || panelCloseButton.style.left !== '1748px') {
   throw new Error(`the × is not pinned to the panel's top-right corner: ${panelCloseButton.style.top} ${panelCloseButton.style.left}`)
 }
 const togglesBeforeClose = toggleClicks

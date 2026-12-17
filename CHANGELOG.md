@@ -3,6 +3,14 @@
 Notable changes to **dsh-api-monitor**. Dates are YYYY-MM-DD.
 中文版：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## 1.1.17 — 2026-12-17
+
+- The panel's × is inset 40px further from the content's right edge. Floating
+  page tools pinned to the viewport's top-right corner (a translation
+  extension's button, for example) could sit on top of the × and swallow the
+  click; the × still reads as the header's top-right corner and closes the
+  whole panel from the docked and the overlay layout alike.
+
 ## 1.1.16 — 2026-12-17
 
 - Hourly charts now draw a dashed rounded outline around the whole column
