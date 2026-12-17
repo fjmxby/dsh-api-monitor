@@ -1476,6 +1476,27 @@ window.__ModuleLoader__.load({
                     detailClosingUntil = 0
                     detailLastPress = 0
                     setDetailFocus(false)
+                    // A Context section the reader had folded away comes back
+                    // expanded: this press is how they ask for Context again.
+                    const contextButton = document.querySelector(
+                      `[data-session-panel-section="${CONTEXT_SECTION_ID}"] [data-section-collapse]`,
+                    )
+                    if (contextButton !== null && contextButton.getAttribute('aria-expanded') !== 'true') {
+                      contextButton.click()
+                    }
+                  } else if (wasOpen && detailOpen) {
+                    // Balance and Context are both showing and the reader pressed
+                    // the Session panel's own toggle: turn off the Context panel
+                    // (dsh-context), not the whole Session panel. Back to the
+                    // balance-only view with our switch still on.
+                    event.preventDefault()
+                    event.stopPropagation()
+                    event.stopImmediatePropagation?.()
+                    detailPanelOpen = true
+                    detailVersion += 1
+                    detailClosingUntil = 0
+                    detailLastPress = 0
+                    setDetailFocus(true)
                   } else {
                     detailPanelOpen = !wasOpen
                     if (!wasOpen && (detailFocus || detailOpen)) {

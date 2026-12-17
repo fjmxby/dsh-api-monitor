@@ -23,6 +23,8 @@ section; the two switches are independent, and both appear together only when
 both were clicked. While the balance section is alone, the panel's own toggle
 (the list icon left of the pill) brings the full Session panel back — Context
 and the other sections join the balance section — instead of closing the panel.
+With both showing, the same toggle only folds the Context panel away and
+leaves the balance-only view open; pressing it again brings Context back.
 Clicking Context's title in the solo view brings Context in
 beside the balance card; clicking the pill again then hides only the balance
 section. When the pill opened the panel alone, a second click retracts the

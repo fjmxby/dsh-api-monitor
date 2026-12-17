@@ -64,6 +64,9 @@ const contextCollapseButton = {
   getAttribute(name) {
     return name === 'aria-expanded' ? String(contextExpanded) : null
   },
+  click() {
+    contextExpanded = !contextExpanded
+  },
   closest(selector) {
     if (selector === '[data-section-collapse]') return contextCollapseButton
     if (selector === '[data-session-panel-section]') return contextSection
@@ -120,6 +123,9 @@ globalThis.document = {
   },
   querySelector(selector) {
     if (selector === '[data-session-panel-section="dsh-api-monitor"]') return view === 'chat' && panelOpen ? sectionNode : null
+    if (selector === '[data-session-panel-section="dsh-context"] [data-section-collapse]') {
+      return view === 'chat' && panelOpen ? contextCollapseButton : null
+    }
     if (selector === '[id^="dsh-session-panel-toggle-"]') return view === 'global' ? null : panelToggleNode
     return null
   },
@@ -406,6 +412,8 @@ await new Promise((resolve) => setTimeout(resolve, 150))
 sectionCollapsed = true
 const beforeReopenClicks = sectionClicks
 pill.props.onClick()
+// The panel mounts a tick after the click handler, then the section is expanded.
+await new Promise((resolve) => setTimeout(resolve, 60))
 if (sectionCollapsed) throw new Error('the pill did not re-expand our collapsed section')
 if (!panelOpen || !detailOpenActive || !detailFocusActive) throw new Error('re-expanding our section should keep the solo panel open')
 if (sectionClicks !== beforeReopenClicks + 1) throw new Error('the pill should expand our section through its own header')
@@ -429,7 +437,7 @@ userClickPanelToggle()
 await new Promise((resolve) => setTimeout(resolve, 400))
 console.log(`[${lang}] Context can collapse normally when both are open: ok`)
 
-// ---- 2i) in solo, the panel's own toggle restores the full Session panel (Context etc.) instead of closing it
+// ---- 2i) with the balance switch on, the panel toggle flips Context: solo ↔ both
 pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 150))
 if (!panelOpen || !detailFocusActive) throw new Error('solo view did not open for the panel-toggle test')
@@ -438,19 +446,37 @@ if (!panelOpen) throw new Error('the panel toggle in the solo view closed the pa
 if (detailFocusActive) throw new Error('the panel toggle in the solo view did not lift focus mode')
 if (!detailOpenActive) throw new Error('the panel toggle in the solo view dropped the balance section')
 console.log(`[${lang}] panel toggle in solo opens the full Session panel (Context joins): ok`)
-// Once out of focus mode the toggle behaves normally: close, then reopen Context-only.
+// With Context folded away by the reader, the toggle from "both" hides only Context.
+contextExpanded = false
 userClickPanelToggle()
-if (panelOpen) throw new Error('the toggle did not close the full panel after solo mode ended')
-await new Promise((resolve) => setTimeout(resolve, 500))
-if (detailFocusActive || detailOpenActive) throw new Error('closing the full panel left our switch on')
+if (!panelOpen) throw new Error('the toggle in the both view closed the whole panel instead of hiding Context')
+if (!detailFocusActive) throw new Error('the toggle in the both view did not return to the balance-only view')
+if (!detailOpenActive) throw new Error('the toggle in the both view dropped the balance section')
+console.log(`[${lang}] panel toggle in both hides Context and keeps the balance panel: ok`)
 userClickPanelToggle()
-if (!panelOpen) throw new Error('the panel toggle did not reopen the panel')
-if (detailOpenActive || detailFocusActive) throw new Error('reopening from the panel toggle should show Context only')
+if (!panelOpen || detailFocusActive) throw new Error('the toggle did not bring Context back beside the balance section')
+if (!contextExpanded) throw new Error('a previously folded Context did not come back expanded')
+console.log(`[${lang}] panel toggle again brings Context back expanded: ok`)
+userClickPanelToggle()
+if (!panelOpen || !detailFocusActive) throw new Error('the second toggle did not go back to the balance-only view')
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (panelOpen || detailOpenActive || detailFocusActive) throw new Error('the pill could not close the balance-only panel')
+// With the balance off, the toggle still opens/closes Context alone; the pill makes both.
+userClickPanelToggle()
+if (!panelOpen || detailOpenActive) throw new Error('the panel toggle should open Context only')
+userClickPanelToggle()
+if (panelOpen) throw new Error('the panel toggle did not close the Context-only panel')
+userClickPanelToggle()
+if (!panelOpen || detailOpenActive) throw new Error('the panel toggle did not reopen Context only')
 pill.props.onClick()
 if (!detailOpenActive || detailFocusActive) throw new Error('the pill did not add the balance section beside Context')
-console.log(`[${lang}] after the solo toggle, the panel toggle closes and reopens Context-only: ok`)
 userClickPanelToggle()
-await new Promise((resolve) => setTimeout(resolve, 400))
+if (!panelOpen || !detailFocusActive) throw new Error('in both, the toggle should hide Context and keep the balance panel')
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (panelOpen || detailOpenActive || detailFocusActive) throw new Error('closing the balance-only view with the pill failed')
+console.log(`[${lang}] with the balance off the toggle still opens/closes Context only: ok`)
 
 // ---- 2j) solo → left-side Context Insights (a global page) keeps the panel afloat
 pill.props.onClick()

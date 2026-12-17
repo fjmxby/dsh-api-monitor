@@ -22,7 +22,9 @@ balance section — the two switches are independent, and only clicking both
 puts them together in the same panel. While the balance section is alone, the
 panel's own toggle (the list icon left of the pill) brings the rest of the
 Session panel back — Context and the other sections join the balance section —
-instead of closing the panel. Click the pill again to hide the balance
+instead of closing the panel. With both showing, pressing it again only folds
+the Context panel away — back to the balance-only view with the panel still
+open. Click the pill again to hide the balance
 section (or retract the panel when the pill opened it alone); Context never
 flashes through while that panel closes. The section also sits in that panel's
 roll-up list, so it can be collapsed, dragged, and reordered like the others:
