@@ -32,6 +32,8 @@ roll-up list, so it can be collapsed, dragged, and reordered like the others:
 - **Tokens** — this Session's uncached input, output and cache-hit share, plus
   today's device-wide total.
 
+While the balance panel is open, switching from the left sidebar to a global page such as dsh-context's **Context Insights** — or to a Conversation view without a Session-panel seat (Trajectory, Fleet, …) — keeps the balance panel on screen as a floating card on the right instead of closing it. Global pages leave room for it on the right, and the Collapse control in the card's title bar closes it at any time; back on the Chat view it returns to its section in the Session panel. Leaving and re-entering the Session from the left navigation keeps the balance panel open if it was open before.
+
 `Refresh` re-reads the vendor immediately; otherwise the Host polls once a
 minute. When more than one account can be read, tabs under the title switch
 between them, and the first tab returns to following the model.

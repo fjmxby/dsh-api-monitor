@@ -201,6 +201,19 @@ window.__ModuleLoader__.load({
     let detailToggleId = null
     /** Last pill press; older state is re-read from the DOM once presses are not rapid. */
     let detailLastPress = 0
+    /**
+     * Root-level floating copy of the panel. Shown when the reader's balance
+     * switch is on but the Session panel is not on screen (a global page such
+     * as dsh-context's Context Insights, or another Conversation view).
+     */
+    let dockFloating = false
+    const dockListeners = new Set()
+    /** Last token projection seen in the Session section, reused by the floating copy. */
+    let lastSeenSessionTokens
+    /** Whether the Session-panel section was present at the last DOM check. */
+    let sectionWasPresent = false
+    /** The pill opened the floating copy on a view without the Session panel. */
+    let detailMadeFloating = false
     /** The right-sidebar service adopted at activation; a saved sidebar tab still opens. */
     let sidebarRight
 
@@ -320,7 +333,11 @@ window.__ModuleLoader__.load({
         `html[${DETAIL_FOCUS_ATTR}] [data-session-panel-section]:not(${DETAIL_SECTION_SELECTOR}):not([data-session-panel-section="${CONTEXT_SECTION_ID}"])` +
         ' { display: none !important; }\n' +
         `html[${DETAIL_FOCUS_ATTR}] [data-session-panel-section="${CONTEXT_SECTION_ID}"] > div:nth-of-type(2)` +
-        ' { display: none !important; }'
+        ' { display: none !important; }\n' +
+        // A global page (Context Insights, …) has no Session panel column:
+        // keep the balance panel afloat on the right and leave it room.
+        'html[data-dsh-api-monitor-dock] [data-global-panel] { padding-right: 384px; }\n' +
+        'html[data-dsh-api-monitor-dock] [data-global-panel] > * { min-width: 0; }'
       document.head.appendChild(style)
       detailFocusStyle = style
     }
@@ -347,6 +364,37 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function setDockFloating(on) {
+      if (dockFloating === on) return
+      dockFloating = on
+      if (typeof document !== 'undefined' && document.documentElement !== undefined) {
+        if (on) document.documentElement.setAttribute('data-dsh-api-monitor-dock', '')
+        else document.documentElement.removeAttribute('data-dsh-api-monitor-dock')
+      }
+      for (const listener of [...dockListeners]) listener()
+    }
+
+    /** Close the floating copy from its own title bar (no pill on global pages). */
+    function closeDock() {
+      setDetailOpen(false)
+      setDetailFocus(false)
+      setDockFloating(false)
+      detailMadeFloating = false
+    }
+
+    function useDockFloating() {
+      const [value, setValue] = React.useState(dockFloating)
+      React.useEffect(() => {
+        const listener = () => setValue(dockFloating)
+        dockListeners.add(listener)
+        listener()
+        return () => {
+          dockListeners.delete(listener)
+        }
+      }, [])
+      return value
+    }
+
     /**
      * The pill toggles this plugin's view without touching dsh-context:
      *   - panel closed → open it with the balance section alone;
@@ -363,6 +411,23 @@ window.__ModuleLoader__.load({
       // Fall back to the toggle actually on screen (there is only one header).
       if (toggle === null) toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
       if (toggle === null) return
+      if (toggle.getAttribute('aria-disabled') === 'true') {
+        // The Session panel has no seat in this view (trajectory, Context, …):
+        // the pill switches the floating copy of the balance panel instead.
+        detailLastPress = Date.now()
+        if (detailOpen) {
+          setDetailOpen(false)
+          setDetailFocus(false)
+          setDockFloating(false)
+          detailMadeFloating = false
+        } else {
+          setDetailOpen(true)
+          setDetailFocus(true)
+          setDockFloating(true)
+          detailMadeFloating = true
+        }
+        return
+      }
       if (detailToggleId !== toggle.id) {
         // A different Session owns the panel now: drop every switch and timer
         // left over from the previous Session before reading this one.
@@ -372,6 +437,7 @@ window.__ModuleLoader__.load({
         detailPanelOpen = null
         detailOpen = false
         detailFocus = false
+        detailMadeFloating = false
         detailLastPress = 0
         setDetailOpen(false)
         setDetailFocus(false)
@@ -1089,7 +1155,11 @@ window.__ModuleLoader__.load({
       const store = useStore(props.sessionId)
       const t = props.t
       const payload = store.payload
-      const currentTokens = props.useProjection?.('tokenUsage')
+      // On a global page the Session projection is out of reach: the floating
+      // copy reuses the last figure the Session section displayed.
+      const projectedTokens = props.useProjection ? props.useProjection('tokenUsage') : undefined
+      const currentTokens = projectedTokens ?? props.cachedTokens
+      if (currentTokens !== null && currentTokens !== undefined) lastSeenSessionTokens = currentTokens
 
       const severity = severityOf(payload)
       const problem = store.error ?? payload?.error?.message
@@ -1202,6 +1272,75 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * Stand-in copy of the balance panel for pages that do not render the
+     * Session panel (dsh-context's Context Insights, Plugins, …). Root-level,
+     * always mounted: it shows itself while the reader's balance switch is on
+     * and the Session section is not on screen.
+     */
+    function FloatingDetail(props) {
+      const visible = useDockFloating()
+      const t = props.t
+      if (!visible) return null
+      const sessionId = typeof activeSession === 'string' ? activeSession : undefined
+      return h(
+        'aside',
+        {
+          'aria-label': t('title'),
+          'data-dsh-api-monitor-float': '',
+          style: {
+            position: 'fixed',
+            top: 68,
+            right: 16,
+            bottom: 16,
+            width: 360,
+            maxWidth: 'calc(100vw - 32px)',
+            zIndex: 40,
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            borderRadius: 14,
+            border: HAIRLINE,
+            background: 'var(--dsw-alias-bg-layer-1)',
+            boxShadow: '0 16px 48px rgba(0, 0, 0, 0.5)',
+            overflow: 'hidden',
+            fontSize: 12,
+            color: 'var(--dsw-alias-label-primary)',
+          },
+        },
+        h(
+          'div',
+          {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '10px 10px 8px 14px',
+              flexShrink: 0,
+              borderBottom: HAIRLINE,
+            },
+          },
+          h('span', { style: { fontSize: 13, fontWeight: 600 } }, t('title')),
+          h('span', { style: { flex: 1 } }),
+          h(
+            'button',
+            {
+              type: 'button',
+              title: t('close'),
+              onClick: () => closeDock(),
+              style: { ...secondaryButtonStyle(), padding: '2px 8px' },
+            },
+            t('close'),
+          ),
+        ),
+        h(
+          'div',
+          { style: { overflowY: 'auto', flex: 1, minHeight: 0, padding: '2px 10px 14px' } },
+          h(Panel, { t, sessionId, cachedTokens: lastSeenSessionTokens }),
+        ),
+      )
+    }
+
     // ------------------------------------------------------------ plugin
 
     return {
@@ -1234,6 +1373,16 @@ window.__ModuleLoader__.load({
           const syncPanelState = () => {
             if (Date.now() < detailClosingUntil) return
             const toggle = document.querySelector('[id^="dsh-session-panel-toggle-"]')
+            if (toggle === null || toggle.getAttribute('aria-disabled') === 'true') {
+              // No conversation header is on screen: the main area shows a
+              // global page (Context Insights, Plugins, …), or the Session panel
+              // has no seat in this Conversation view (trajectory, Context, …).
+              // Keep the reader's balance switch instead of dropping it; the
+              // floating copy of the panel stands in for the Session section.
+              if (detailOpen) setDockFloating(true)
+              return
+            }
+            setDockFloating(false)
             const open = toggle !== null && toggle.getAttribute('aria-expanded') === 'true'
             if (toggle !== null) {
               if (detailToggleId === null) detailToggleId = toggle.id
@@ -1246,14 +1395,39 @@ window.__ModuleLoader__.load({
                 detailClosingUntil = 0
                 detailOpen = false
                 detailFocus = false
+                detailMadeFloating = false
                 setDetailOpen(false)
                 setDetailFocus(false)
               }
             }
             detailPanelOpen = open
-            if (!open || detailSection() === null) {
+            if (!open && detailOpen && detailMadeFloating) {
+              // The pill opened the floating copy on a view that has no Session
+              // panel; now that a Chat view is back, show the panel alone as
+              // that press intended instead of dropping the balance panel.
+              detailMadeFloating = false
+              detailPanelOpen = true
+              detailLastPress = Date.now()
+              detailVersion += 1
+              detailSelfClick = true
+              try {
+                toggle.click()
+              } finally {
+                detailSelfClick = false
+              }
+              return
+            }
+            if (!open) {
               if (detailFocus) setDetailFocus(false)
               if (detailOpen) setDetailOpen(false)
+            } else if (detailSection() === null) {
+              // The panel has just been opened and our section is still
+              // mounting: re-check shortly instead of dropping the switch on
+              // a transient frame.
+              const version = detailVersion
+              setTimeout(() => {
+                if (version === detailVersion) syncPanelState()
+              }, 150)
             }
           }
           const onClick = (event) => {
@@ -1323,11 +1497,37 @@ window.__ModuleLoader__.load({
           }
           document.addEventListener('click', onClick, true)
           document.addEventListener('keydown', onKeyDown, true)
+          // View switches that are not clicks (keyboard shortcuts, programmatic
+          // navigation) still unmount/mount our section: watch for that change
+          // so the Session section and the floating copy hand over in place.
+          // Debounced: while streaming, the chat DOM changes many times a second.
+          let dockTimer = 0
+          const checkSection = () => {
+            dockTimer = 0
+            if (!detailOpen && !dockFloating) return
+            const present = detailSection() !== null
+            if (present === sectionWasPresent) return
+            sectionWasPresent = present
+            syncPanelState()
+          }
+          let observer
+          if (typeof MutationObserver !== 'undefined' && typeof document.body !== 'undefined') {
+            observer = new MutationObserver(() => {
+              if (dockTimer !== 0) return
+              if (!detailOpen && !dockFloating) return
+              dockTimer = setTimeout(checkSection, 150)
+            })
+            observer.observe(document.body, { childList: true, subtree: true })
+          }
           return () => {
             document.removeEventListener('click', onClick, true)
             document.removeEventListener('keydown', onKeyDown, true)
+            observer?.disconnect()
+            if (dockTimer !== 0) clearTimeout(dockTimer)
             setDetailFocus(false)
             setDetailOpen(false)
+            setDockFloating(false)
+            detailMadeFloating = false
             detailPanelOpen = null
             detailToggleId = null
             detailLastPress = 0
@@ -1395,6 +1595,19 @@ window.__ModuleLoader__.load({
               order: 60,
             },
             (props) => h(Pill, { ...props, t: translate }),
+          ),
+        )
+
+        // Frame-wide floating seat: keeps the balance panel readable on pages
+        // that do not render the Session panel (Context Insights, Plugins, …).
+        ctx.slots.inject('shell.overlay', () =>
+          ctx.slots.register(
+            {
+              name: 'shell.overlay',
+              id: 'dsh-api-monitor-float',
+              order: 50,
+            },
+            (props) => h(FloatingDetail, { ...props, t: translate }),
           ),
         )
       },

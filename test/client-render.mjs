@@ -22,13 +22,21 @@ let sectionCollapsed = false
 let sectionClicks = 0
 let detailOpenActive = false
 let detailFocusActive = false
+let detailDockActive = false
 let focusStyles = 0
 let contextExpanded = true
 const clickHandlers = []
+// What the main area shows: the Chat view (Session panel seat available), a
+// global page (Context Insights / Plugins — no Session header), or another
+// Conversation view (trajectory … — its toggle is disabled).
+let view = 'chat'
 
 const panelToggleNode = {
+  id: 'dsh-session-panel-toggle-s1',
   getAttribute(name) {
-    return name === 'aria-expanded' ? String(panelOpen) : null
+    if (name === 'aria-expanded') return String(view === 'chat' ? panelOpen : false)
+    if (name === 'aria-disabled') return view === 'trajectory' ? 'true' : null
+    return null
   },
   closest(selector) {
     return selector === '[id^="dsh-session-panel-toggle-"]' ? panelToggleNode : null
@@ -76,10 +84,12 @@ globalThis.document = {
     setAttribute(name) {
       if (name === 'data-dsh-api-monitor-open') detailOpenActive = true
       if (name === 'data-dsh-api-monitor-focus') detailFocusActive = true
+      if (name === 'data-dsh-api-monitor-dock') detailDockActive = true
     },
     removeAttribute(name) {
       if (name === 'data-dsh-api-monitor-open') detailOpenActive = false
       if (name === 'data-dsh-api-monitor-focus') detailFocusActive = false
+      if (name === 'data-dsh-api-monitor-dock') detailDockActive = false
     },
   },
   head: {
@@ -106,11 +116,11 @@ globalThis.document = {
     }
   },
   getElementById(id) {
-    return id === 'dsh-session-panel-toggle-s1' ? panelToggleNode : null
+    return view === 'chat' && id === 'dsh-session-panel-toggle-s1' ? panelToggleNode : null
   },
   querySelector(selector) {
-    if (selector === '[data-session-panel-section="dsh-api-monitor"]') return panelOpen ? sectionNode : null
-    if (selector === '[id^="dsh-session-panel-toggle-"]') return panelOpen ? panelToggleNode : null
+    if (selector === '[data-session-panel-section="dsh-api-monitor"]') return view === 'chat' && panelOpen ? sectionNode : null
+    if (selector === '[id^="dsh-session-panel-toggle-"]') return view === 'global' ? null : panelToggleNode
     return null
   },
 }
@@ -221,7 +231,7 @@ const ctx = {
   },
 }
 plugin.apply(ctx)
-if (registered.size !== 3) throw new Error(`expected 3 slot registrations, got ${registered.size}`)
+if (registered.size !== 4) throw new Error(`expected 4 slot registrations, got ${registered.size}`)
 const sectionRegistration = registered.get('conversation.session.panel.section')
 if (sectionRegistration === undefined) throw new Error('the Session-panel section was not registered')
 if (sectionRegistration.options.id !== 'dsh-api-monitor') throw new Error('unexpected section id')
@@ -231,6 +241,8 @@ if (typeof sectionRegistration.options.label !== 'function' || sectionRegistrati
 if (registered.get('sidebar.right.pane.tab') === undefined) {
   throw new Error('the legacy right-sidebar tab body was not registered')
 }
+const floatRegistration = registered.get('shell.overlay')
+if (floatRegistration === undefined) throw new Error('the floating panel seat was not registered')
 if (sidebarTabs.length !== 1 || sidebarTabs[0].kind !== 'api-balance-monitor') {
   throw new Error('the legacy right-sidebar tab type was not registered')
 }
@@ -240,6 +252,7 @@ if (routeCalls === 0) throw new Error('the plugin did not poll the Host route')
 
 const HeaderPill = registered.get('conversation.session.header.utilities').component
 const DetailPanel = sectionRegistration.component
+const FloatPanel = floatRegistration.component
 
 function expand(node) {
   let current = node
@@ -431,6 +444,79 @@ if (!detailOpenActive || detailFocusActive) throw new Error('the pill did not ad
 console.log(`[${lang}] panel toggle closes solo safely and reopens Context-only: ok`)
 userClickPanelToggle()
 await new Promise((resolve) => setTimeout(resolve, 400))
+
+// ---- 2j) solo → left-side Context Insights (a global page) keeps the panel afloat
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || !detailOpenActive || !detailFocusActive) throw new Error('solo view did not open for the global-page test')
+if (detailDockActive) throw new Error('the floating copy showed on the Chat view, where the Session panel has a seat')
+// The Session section has rendered this Session's projection before navigating.
+render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })
+view = 'global'
+dispatchClick({ closest: () => null })
+await new Promise((resolve) => setTimeout(resolve, 450))
+if (!detailOpenActive) throw new Error('switching to a global page dropped the balance switch')
+if (!detailDockActive) throw new Error('switching to a global page did not show the floating copy')
+const floating = render(FloatPanel, { t })
+if (floating === null || floating.props?.['data-dsh-api-monitor-float'] === undefined) {
+  throw new Error('the floating panel did not render on the global page')
+}
+const floatText = collectText(floating).join(' | ')
+console.log(`[${lang}] floating panel text:`, floatText.slice(0, 140))
+const titleText = lang === 'zh' ? 'API 余额与用量' : 'API balance and usage'
+const sessionLine = lang === 'zh' ? '本会话' : 'This session'
+if (!floatText.includes(titleText)) throw new Error('the floating panel is missing its title')
+const contentMarkers = lang === 'zh' ? ['余额', '额度使用'] : ['Balance', 'Quota used']
+if (!contentMarkers.some((text) => floatText.includes(text))) throw new Error('the floating panel rendered no balance content')
+if (!floatText.includes(sessionLine)) throw new Error('the floating copy lost the cached Session token line')
+// Back on Chat: the Session section takes over again with the same solo switch.
+view = 'chat'
+dispatchClick({ closest: () => null })
+await new Promise((resolve) => setTimeout(resolve, 450))
+if (detailDockActive) throw new Error('the floating copy stayed on top of the Session panel')
+if (!detailOpenActive || !detailFocusActive || !panelOpen) throw new Error('returning to Chat lost the solo balance view')
+if (render(FloatPanel, { t }) !== null) throw new Error('the floating copy still renders on the Chat view')
+// Global page again: the floating copy can be closed from its own title bar.
+view = 'global'
+dispatchClick({ closest: () => null })
+await new Promise((resolve) => setTimeout(resolve, 450))
+const floatingAgain = render(FloatPanel, { t })
+const closeLabel = lang === 'zh' ? '收起' : 'Collapse'
+const closeButton = buttonsOf(floatingAgain).find((node) => collectText(node).join('') === closeLabel)
+if (closeButton === undefined) throw new Error('the floating panel has no close control')
+closeButton.props.onClick()
+if (detailOpenActive || detailFocusActive || detailDockActive) {
+  throw new Error('closing the floating copy left a switch on')
+}
+if (render(FloatPanel, { t }) !== null) throw new Error('the floating copy did not disappear after being closed')
+view = 'chat'
+dispatchClick({ closest: () => null })
+await new Promise((resolve) => setTimeout(resolve, 450))
+if (detailOpenActive) throw new Error('the closed floating copy came back when Chat returned')
+if (panelOpen) userClickPanelToggle()
+await new Promise((resolve) => setTimeout(resolve, 450))
+console.log(`[${lang}] solo balance survives a global page and returns to the Session panel: ok`)
+
+// ---- 2k) a no-seat Conversation view (trajectory): the pill floats the panel
+view = 'trajectory'
+pill.props.onClick()
+if (!detailOpenActive || !detailDockActive) throw new Error('the pill did not float the balance panel on the trajectory view')
+if (detailFocusActive !== true) throw new Error('the pill-opened floating panel should remember the solo intent')
+if (render(FloatPanel, { t }) === null) throw new Error('the floating panel did not render on the trajectory view')
+pill.props.onClick()
+if (detailOpenActive || detailDockActive || detailFocusActive) throw new Error('the second pill press did not hide the floating panel')
+if (render(FloatPanel, { t }) !== null) throw new Error('the hidden floating panel still renders')
+pill.props.onClick()
+if (!detailOpenActive || !detailDockActive) throw new Error('the pill did not show the floating panel again')
+view = 'chat'
+dispatchClick({ closest: () => null })
+await new Promise((resolve) => setTimeout(resolve, 450))
+if (!panelOpen || !detailOpenActive || !detailFocusActive) throw new Error('returning to Chat did not open the solo balance panel for the pill-opened float')
+if (detailDockActive) throw new Error('the floating copy stayed beside the Session panel')
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 600))
+if (panelOpen || detailOpenActive || detailFocusActive) throw new Error('the pill could not close the panel after the trajectory round trip')
+console.log(`[${lang}] pill floats the panel on a no-seat view and returns to a solo Session panel: ok`)
 
 // ---- 3) the section body renders the detail panel
 const open = render(DetailPanel, { t, sessionId: 's1', useProjection: sessionTokens })
