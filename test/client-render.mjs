@@ -345,6 +345,19 @@ if (detailFocusActive) throw new Error('focus mode outlived the retracted panel'
 if (focusStyles !== 1) throw new Error('the visibility stylesheet was removed with focus mode')
 console.log(`[${lang}] pill retracts without flashing the Context card: ok`)
 
+// ---- 2b2) an overlay panel that dismissed itself on the pill's pointerdown stays closed
+pill.props.onClick()
+await new Promise((resolve) => setTimeout(resolve, 150))
+if (!panelOpen || !detailOpenActive || !detailFocusActive) throw new Error('solo view did not open for the overlay-dismiss test')
+await new Promise((resolve) => setTimeout(resolve, 400))
+panelOpen = false // an overlay Session panel closes on the outside pointerdown before the click lands
+const togglesBeforeDismiss = toggleClicks
+pill.props.onClick()
+if (panelOpen) throw new Error('the pill reopened the overlay that had already dismissed itself')
+if (detailOpenActive || detailFocusActive) throw new Error('the dismissed overlay left the balance switch on')
+if (toggleClicks !== togglesBeforeDismiss) throw new Error('the pill clicked the toggle after the overlay had already closed')
+console.log(`[${lang}] pill closes an overlay panel that dismissed itself: ok`)
+
 // ---- 2c) the panel's own toggle shows Context alone; the pill adds ours; the pill again hides only ours
 userClickPanelToggle()
 if (!panelOpen) throw new Error('the panel toggle did not open the panel')

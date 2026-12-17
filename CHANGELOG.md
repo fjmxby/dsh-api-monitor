@@ -3,6 +3,20 @@
 Notable changes to **dsh-api-monitor**. Dates are YYYY-MM-DD.
 中文版：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## 1.1.14 — 2026-12-17
+
+- Fixed clicking the balance pill a second time doing nothing (the panel stayed
+  open) while the Session panel was shown as an overlay — that is, when the
+  window has no room to dock it, for example with a right sidebar open. An
+  overlay Session panel dismisses itself on the pointerdown that starts a click
+  outside it, and the pill is outside; the click then read a closed panel and
+  opened it again. It now notices the panel has already closed and simply
+  turns the balance switch off.
+- With the panel docked, the switches behave as before (in the both view the
+  pill only hides the balance section). In overlay mode a pill press on the
+  both view closes the panel, as the overlay was already dismissed by that
+  press.
+
 ## 1.1.13 — 2026-12-17
 
 - Removed a horizontal scrollbar that showed up at the bottom of the narrow

@@ -457,6 +457,20 @@ window.__ModuleLoader__.load({
       detailVersion += 1
       const version = detailVersion
 
+      if (!isOpen && detailOpen) {
+        // The Session panel is already closed although our balance switch is
+        // still on. An overlay panel — one with no room to dock, e.g. while a
+        // right sidebar is open — closes itself on the pointerdown that
+        // starts a click outside it, and the pill is outside. That press was
+        // the reader turning the balance off: finish the job here rather
+        // than reopening the panel below.
+        setDetailOpen(false)
+        setDetailFocus(false)
+        detailPanelOpen = false
+        detailClosingUntil = 0
+        return
+      }
+
       if (isOpen && detailOpen) {
         if (button !== null && !oursExpanded) {
           // The reader collapsed our section by its own title; put it back

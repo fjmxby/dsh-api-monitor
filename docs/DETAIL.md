@@ -38,6 +38,9 @@ list icon to the left of the pill).
 - Closing the panel by any other route (Escape on an overlay panel, switching
   Session) resets the balance switch too; a rapid mixed sequence of pill and
   toggle presses stays in step.
+- When the panel shows as an overlay — no room to dock, e.g. a right sidebar is
+  open — a click outside it (the pill included) dismisses the panel, so a
+  second pill press then simply closes it instead of reopening the panel.
 
 The balance section can also be collapsed, dragged, and reordered like the others:
 

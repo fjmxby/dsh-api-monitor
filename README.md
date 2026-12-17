@@ -42,6 +42,10 @@ and reordered like the others:
 - **Tokens** — this Session's uncached input, output and cache-hit share, plus
   today's device-wide total.
 
+When there is no room to dock the Session panel (a narrow window, a right
+sidebar open) it shows as an overlay; clicking outside it — the pill included —
+dismisses it, so pressing the pill again simply closes the panel.
+
 The hourly charts (Spend over the last 24 hours, and the rolling window's
 used-% over the last 24 hours) draw a gray peak-height track behind every hour
 with a single-colour value bar in front. Hover a column to see that hour's
