@@ -1462,29 +1462,34 @@ window.__ModuleLoader__.load({
                   const wasOpen = detailPanelOpen === null
                     ? toggleHit.getAttribute('aria-expanded') === 'true'
                     : detailPanelOpen
-                  detailPanelOpen = !wasOpen
-                  if (!wasOpen && (detailFocus || detailOpen)) {
-                    // Opening the panel by its own toggle means a Context
-                    // view: drop any leftover solo/balance switch right away
-                    // (for example while a previous close transition is still
-                    // waiting) instead of showing the balance for a moment.
+                  if (wasOpen && detailFocus) {
+                    // The reader is in the pill-solo view and pressed the
+                    // Session panel's own toggle: they want the full panel
+                    // (dsh-context and the rest) back beside the balance
+                    // section, not a closed panel. Keep the panel open and
+                    // lift focus mode instead of letting this click collapse it.
+                    event.preventDefault()
+                    event.stopPropagation()
+                    event.stopImmediatePropagation?.()
+                    detailPanelOpen = true
                     detailVersion += 1
                     detailClosingUntil = 0
-                    detailOpen = false
-                    detailFocus = false
-                    setDetailOpen(false)
+                    detailLastPress = 0
                     setDetailFocus(false)
-                  }
-                  if (detailFocus && wasOpen) {
-                    // Solo panel closed from its own toggle: keep Context
-                    // hidden through the transition before lifting focus.
-                    detailClosingUntil = Date.now() + DETAIL_CLOSE_MS
-                    const version = ++detailVersion
-                    setTimeout(() => {
-                      if (version !== detailVersion) return
-                      setDetailFocus(false)
+                  } else {
+                    detailPanelOpen = !wasOpen
+                    if (!wasOpen && (detailFocus || detailOpen)) {
+                      // Opening the panel by its own toggle means a Context
+                      // view: drop any leftover solo/balance switch right away
+                      // (for example while a previous close transition is still
+                      // waiting) instead of showing the balance for a moment.
+                      detailVersion += 1
+                      detailClosingUntil = 0
+                      detailOpen = false
+                      detailFocus = false
                       setDetailOpen(false)
-                    }, DETAIL_CLOSE_MS)
+                      setDetailFocus(false)
+                    }
                   }
                 }
               }

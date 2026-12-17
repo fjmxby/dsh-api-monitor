@@ -145,8 +145,10 @@ function dispatchClick(target) {
 function userClickPanelToggle() {
   // In the app the document-level capture listener runs before React's click
   // handler; mirror that order so the open-panel estimate stays in step.
-  dispatchClick(panelToggleNode)
-  panelToggleNode.click()
+  const event = dispatchClick(panelToggleNode)
+  // A capture listener that takes over the click (the solo-view toggle) keeps
+  // the panel's own React handler from running.
+  if (!event.defaultPrevented) panelToggleNode.click()
 }
 globalThis.window = { __ModuleLoader__: { load() {} } }
 
@@ -427,21 +429,26 @@ userClickPanelToggle()
 await new Promise((resolve) => setTimeout(resolve, 400))
 console.log(`[${lang}] Context can collapse normally when both are open: ok`)
 
-// ---- 2i) solo → panel's own toggle closes without leaking Context; next open is Context-only
+// ---- 2i) in solo, the panel's own toggle restores the full Session panel (Context etc.) instead of closing it
 pill.props.onClick()
 await new Promise((resolve) => setTimeout(resolve, 150))
 if (!panelOpen || !detailFocusActive) throw new Error('solo view did not open for the panel-toggle test')
 userClickPanelToggle()
-if (panelOpen) throw new Error('the panel toggle did not close the solo panel')
-if (!detailFocusActive) throw new Error('focus mode lifted before the panel-toggle close transition finished')
-await new Promise((resolve) => setTimeout(resolve, 600))
-if (detailFocusActive || detailOpenActive) throw new Error('focus or the balance switch outlived the panel-toggle close')
+if (!panelOpen) throw new Error('the panel toggle in the solo view closed the panel instead of showing the rest of the Session panel')
+if (detailFocusActive) throw new Error('the panel toggle in the solo view did not lift focus mode')
+if (!detailOpenActive) throw new Error('the panel toggle in the solo view dropped the balance section')
+console.log(`[${lang}] panel toggle in solo opens the full Session panel (Context joins): ok`)
+// Once out of focus mode the toggle behaves normally: close, then reopen Context-only.
+userClickPanelToggle()
+if (panelOpen) throw new Error('the toggle did not close the full panel after solo mode ended')
+await new Promise((resolve) => setTimeout(resolve, 500))
+if (detailFocusActive || detailOpenActive) throw new Error('closing the full panel left our switch on')
 userClickPanelToggle()
 if (!panelOpen) throw new Error('the panel toggle did not reopen the panel')
 if (detailOpenActive || detailFocusActive) throw new Error('reopening from the panel toggle should show Context only')
 pill.props.onClick()
 if (!detailOpenActive || detailFocusActive) throw new Error('the pill did not add the balance section beside Context')
-console.log(`[${lang}] panel toggle closes solo safely and reopens Context-only: ok`)
+console.log(`[${lang}] after the solo toggle, the panel toggle closes and reopens Context-only: ok`)
 userClickPanelToggle()
 await new Promise((resolve) => setTimeout(resolve, 400))
 
