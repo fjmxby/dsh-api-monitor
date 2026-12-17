@@ -3,6 +3,17 @@
 Notable changes to **dsh-api-monitor**. Dates are YYYY-MM-DD.
 中文版：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## 1.1.12 — 2026-12-17
+
+- Hourly charts (Spend over the last 24 hours, and the rolling window's used-%
+  over the last 24 hours) now draw a full-height rounded gray peak track behind
+  every hour, with a single-colour value bar in front; the caption names the
+  peak.
+- Hovering a column shows that hour's usage (time · amount or used %) in a
+  tooltip; hours without a sample read "No data yet".
+- Bars are taller (44px) with rounded corners, and value bars stay inside
+  their peak track.
+
 ## 1.1.11 — 2026-12-17
 
 - With the balance section and Context showing together, the Session panel's

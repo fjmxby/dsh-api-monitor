@@ -42,6 +42,11 @@ and reordered like the others:
 - **Tokens** — this Session's uncached input, output and cache-hit share, plus
   today's device-wide total.
 
+The hourly charts (Spend over the last 24 hours, and the rolling window's
+used-% over the last 24 hours) draw a gray peak-height track behind every hour
+with a single-colour value bar in front. Hover a column to see that hour's
+usage; hours without a sample read “No data yet”.
+
 While the balance panel is open, switching from the left sidebar to a global page such as dsh-context's **Context Insights** — or to a Conversation view without a Session-panel seat (Trajectory, Fleet, …) — keeps the balance panel on screen as a floating card on the right instead of closing it. Global pages leave room for it on the right, and the Collapse control in the card's title bar closes it at any time; back on the Chat view it returns to its section in the Session panel. Leaving and re-entering the Session from the left navigation keeps the balance panel open if it was open before.
 
 `Refresh` re-reads the vendor immediately; otherwise the Host polls once a

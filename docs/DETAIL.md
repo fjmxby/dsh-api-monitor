@@ -50,6 +50,13 @@ The balance section can also be collapsed, dragged, and reordered like the other
 - **Tokens** — this session's uncached input, output and cache-hit share, plus
   today's device-wide total with input, output and cache tokens.
 
+The two hourly charts — Spend over the last 24 hours and the rolling window's
+used-% over the last 24 hours — draw a full-height rounded gray track behind
+every hour; the top of the track is the series peak (the caption names it) and
+the single-colour bar in front is that hour's value. Hover a column to see its
+hour and amount (e.g. `12-17 11:00 · Used 10%`, `12-17 11:00 · Spend ¥0.40`);
+hours without a sample read "No data yet".
+
 `conversation.session.panel.section` exists only in the Chat view; global pages (dsh-context's Context Insights, Plugins, …) and other Conversation views such as Trajectory do not render it at all. To cover those, the plugin also registers a floating copy in the frame-wide `shell.overlay` seat: while the balance switch is on and the Session-panel section is not on screen, a floating card stays on the right instead of the switch being dropped. Global pages make room for it on the right through `html[data-dsh-api-monitor-dock]` (384px); the Collapse control in the card's title bar switches it off. Back on the Chat view the section returns to its place when the Session panel is open; if that panel was closed and the floating card was opened from a view without a panel seat, returning opens the Session panel in solo balance mode. On Trajectory and similar views the pill toggles the floating card directly.
 
 `刷新` re-reads the vendor immediately; otherwise the Host polls once a minute.

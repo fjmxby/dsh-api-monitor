@@ -645,44 +645,116 @@ window.__ModuleLoader__.load({
     const RADIUS_CARD = 16
     const HAIRLINE = '0.5px solid var(--dsw-alias-border-l1)'
 
-    function barChart(values, options) {
+    /** "12-17 10:00" for one hourly bucket of a series ending at `now`. */
+    function bucketTimeLabel(now, index, count) {
+      const end = Number(now) - (count - 1 - index) * 3600 * 1000
+      const date = new Date(Number.isFinite(end) ? end : Date.now())
+      return `${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:00`
+    }
+
+    /**
+     * Hourly bars. Every slot carries a full-height neutral track whose top is
+     * the series peak, with the value bar drawn in front — so the peak stays
+     * visible even when the tallest bar is at the very end. Hovering a slot
+     * shows its hour and amount in a tooltip; a null bucket reads "no data".
+     */
+    function TrendChart(props) {
+      const values = Array.isArray(props.values) ? props.values : []
+      const [hover, setHover] = React.useState(null)
       const width = 240
-      const height = 34
-      const gap = 2
+      const height = props.height ?? 44
+      const gap = 3
       const count = values.length
       const slotWidth = count > 0 ? width / count : width
       const usable = Math.max(1, slotWidth - gap)
       const known = values.filter((value) => typeof value === 'number')
-      const peak = known.length > 0 ? Math.max(...known) : 0
-      const children = []
+      const peak = known.length > 0 ? Math.max(0, ...known) : 0
+      const bars = []
       values.forEach((value, index) => {
-        if (typeof value !== 'number') return
-        const ratio = peak > 0 ? value / peak : 0
-        const barHeight = Math.max(value > 0 ? 2 : 0.6, ratio * (height - 4))
-        children.push(
-          h('rect', {
-            key: index,
-            x: index * slotWidth + gap / 2,
-            y: height - barHeight,
-            width: usable,
-            height: barHeight,
-            fill: value > 0 ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l2)',
-            opacity: value > 0 ? 0.85 : 0.6,
-          }),
+        const numeric = typeof value === 'number'
+        const ratio = peak > 0 && numeric ? Math.min(1, value / peak) : 0
+        const barHeight = numeric && value > 0 ? Math.max(2, ratio * height) : 0
+        const x = index * slotWidth + gap / 2
+        const tipText = typeof props.labelFor === 'function' ? props.labelFor(index) : undefined
+        bars.push(
+          h(
+            'g',
+            {
+              key: index,
+              'aria-label': tipText,
+              onMouseEnter: () => setHover(index),
+              onMouseLeave: () => setHover((current) => (current === index ? null : current)),
+            },
+            // The gray track is the peak reference; a bucket without a sample
+            // keeps it dimmer so it still reads as a gap.
+            h('rect', {
+              x,
+              y: 0,
+              width: usable,
+              height,
+              rx: Math.min(3, usable / 2),
+              fill: 'var(--dsw-alias-border-l2)',
+              opacity: numeric ? 0.55 : 0.25,
+            }),
+            barHeight > 0
+              ? h('rect', {
+                  x,
+                  y: height - barHeight,
+                  width: usable,
+                  height: barHeight,
+                  rx: Math.min(3, usable / 2),
+                  fill: 'var(--dsw-alias-brand-primary)',
+                  opacity: 0.9,
+                })
+              : null,
+          ),
         )
       })
+      const tooltip = hover !== null && typeof props.labelFor === 'function' ? props.labelFor(hover) : null
+      const anchor = hover === null ? 0 : ((hover + 0.5) / Math.max(1, count)) * 100
       return h(
-        'svg',
-        {
-          viewBox: `0 0 ${width} ${height}`,
-          width: '100%',
-          height,
-          preserveAspectRatio: 'none',
-          role: 'img',
-          'aria-label': options?.summary ?? '',
-          style: { display: 'block' },
-        },
-        children,
+        'div',
+        { style: { position: 'relative' } },
+        h(
+          'svg',
+          {
+            viewBox: `0 0 ${width} ${height}`,
+            width: '100%',
+            height,
+            preserveAspectRatio: 'none',
+            role: 'img',
+            'aria-label': props.summary ?? '',
+            style: { display: 'block' },
+            onMouseLeave: () => setHover(null),
+          },
+          bars,
+        ),
+        tooltip === null
+          ? null
+          : h(
+              'div',
+              {
+                role: 'tooltip',
+                style: {
+                  position: 'absolute',
+                  bottom: 'calc(100% + 4px)',
+                  left: `clamp(66px, ${anchor}%, calc(100% - 66px))`,
+                  transform: 'translateX(-50%)',
+                  whiteSpace: 'nowrap',
+                  pointerEvents: 'none',
+                  zIndex: 3,
+                  fontSize: 11,
+                  lineHeight: '16px',
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: HAIRLINE,
+                  background: 'var(--dsw-alias-bg-layer-2)',
+                  color: 'var(--dsw-alias-label-primary)',
+                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)',
+                },
+              },
+              tooltip,
+            ),
       )
     }
 
@@ -886,6 +958,7 @@ window.__ModuleLoader__.load({
       const known = hourly.filter((value) => typeof value === 'number')
       const peak = known.length > 0 ? Math.max(...known) : 0
       const spanHours = Number(payload.history?.spanHours) || 0
+      const fetchedAt = Number(payload.fetchedAt) || Date.now()
       const sampledText =
         spanHours >= 1
           ? `${Math.round(spanHours)}h`
@@ -929,7 +1002,17 @@ window.__ModuleLoader__.load({
                   ? `${t('spendChart')} · ${t('peak')} ${moneyText(currency, peak)}${t('perHour')}`
                   : t('spendChart'),
               ),
-              barChart(hourly, { summary: `${t('spendChart')} · ${t('last7d')}` }),
+              h(TrendChart, {
+                values: hourly,
+                summary: `${t('spendChart')} · ${t('last7d')}`,
+                labelFor: (index) => {
+                  const value = hourly[index]
+                  const when = bucketTimeLabel(fetchedAt, index, hourly.length)
+                  return typeof value === 'number'
+                    ? `${when} · ${t('spend')} ${moneyText(currency, value)}`
+                    : `${when} · ${t('noData')}`
+                },
+              }),
             )
           : caption(t('chartEmpty')),
         caption(`${t('spendNote')} · ${t('sampled')} ${sampledText}`),
@@ -950,12 +1033,24 @@ window.__ModuleLoader__.load({
           caption(`${t('chartEmpty')}`),
         )
       }
+      const peak = Math.max(...known)
+      const fetchedAt = Number(payload.fetchedAt) || Date.now()
       return h(
         'div',
         { key: 'trend' },
         sectionTitle(title),
-        caption(`${t('last24h')} · ${t('used')}%`),
-        barChart(hourly, { summary: `${title} ${t('used')}` }),
+        caption(`${t('last24h')} · ${t('used')}% · ${t('peak')} ${percentText(peak)}`),
+        h(TrendChart, {
+          values: hourly,
+          summary: `${title} ${t('used')}`,
+          labelFor: (index) => {
+            const value = hourly[index]
+            const when = bucketTimeLabel(fetchedAt, index, hourly.length)
+            return typeof value === 'number'
+              ? `${when} · ${t('used')} ${percentText(value)}`
+              : `${when} · ${t('noData')}`
+          },
+        }),
       )
     }
 

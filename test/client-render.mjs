@@ -561,6 +561,35 @@ const panelButtons = buttonsOf(open).map((node) => collectText(node).join(''))
 console.log(`\n[${lang}] panel buttons:`, panelButtons.join(', '))
 if (panelButtons.length < 1) throw new Error('the panel is missing its refresh control')
 
+// ---- 3b) hourly chart: a gray peak track behind each slot, value bars, hover labels
+const chartSvgs = find(open, (node) => node.type === 'svg')
+if (chartSvgs.length === 0) throw new Error('the panel rendered no hourly chart')
+const chartSlots = (chartSvgs[0].props.children ?? []).filter((node) => node !== null && node !== undefined)
+if (chartSlots.length !== 24) throw new Error(`expected 24 hourly slots, got ${chartSlots.length}`)
+const hoverLabels = []
+for (const slot of chartSlots) {
+  const parts = (slot.props.children ?? []).filter((node) => node !== null && node !== undefined)
+  const track = parts[0]
+  if (track.type !== 'rect' || track.props.fill !== 'var(--dsw-alias-border-l2)' || track.props.height !== 44) {
+    throw new Error('an hourly slot has no gray full-height peak track')
+  }
+  const label = slot.props['aria-label']
+  if (typeof label !== 'string' || !/^\d\d-\d\d \d\d:00 · /.test(label)) {
+    throw new Error(`unexpected hourly hover label: ${label}`)
+  }
+  hoverLabels.push(label)
+  if (parts.length === 2) {
+    const bar = parts[1]
+    if (bar.props.fill !== 'var(--dsw-alias-brand-primary)') throw new Error('the value bar is not the accent colour')
+    if (bar.props.y < 0 || bar.props.y + bar.props.height > 44.01) throw new Error('a value bar escapes its peak track')
+  }
+}
+if (hoverLabels.every((label) => !/Used|已用|Spend|消耗|¥/.test(label))) {
+  throw new Error('the hourly hover labels carry no usage figure')
+}
+if (!/峰值|peak/i.test(panelText)) throw new Error('the hourly chart caption does not name the peak')
+console.log(`[${lang}] hourly chart: 24 gray peak tracks + hover labels, e.g. ${hoverLabels[hoverLabels.length - 1]}`)
+
 // ---- 4) the failure path
 routePayload = {
   ok: false,
