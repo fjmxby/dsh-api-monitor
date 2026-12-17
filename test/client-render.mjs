@@ -24,6 +24,7 @@ let detailOpenActive = false
 let detailFocusActive = false
 let detailDockActive = false
 let focusStyles = 0
+let styleSheetText = ''
 let contextExpanded = true
 const clickHandlers = []
 // The × this plugin pins to the Session panel's top-right corner.
@@ -104,8 +105,9 @@ globalThis.document = {
     },
   },
   head: {
-    appendChild() {
+    appendChild(node) {
       focusStyles += 1
+      styleSheetText += String(node?.textContent ?? '')
     },
   },
   visibilityState: 'visible',
@@ -654,6 +656,7 @@ if (chartSvgs.length === 0) throw new Error('the panel rendered no hourly chart'
 const chartSlots = (chartSvgs[0].props.children ?? []).filter((node) => node !== null && node !== undefined)
 if (chartSlots.length !== 24) throw new Error(`expected 24 hourly slots, got ${chartSlots.length}`)
 const hoverLabels = []
+const barNodes = []
 for (const slot of chartSlots) {
   const parts = (slot.props.children ?? []).filter((node) => node !== null && node !== undefined)
   const track = parts[0]
@@ -669,12 +672,33 @@ for (const slot of chartSlots) {
     const bar = parts[1]
     if (bar.props.fill !== 'var(--dsw-alias-brand-primary)') throw new Error('the value bar is not the accent colour')
     if (bar.props.y < 0 || bar.props.y + bar.props.height > 44.01) throw new Error('a value bar escapes its peak track')
+    barNodes.push(bar)
   }
 }
 if (hoverLabels.every((label) => !/Used|已用|Spend|消耗|¥/.test(label))) {
   throw new Error('the hourly hover labels carry no usage figure')
 }
 if (!/峰值|peak/i.test(panelText)) throw new Error('the hourly chart caption does not name the peak')
+const spendShown = payload.spend !== null && payload.spend !== undefined
+for (const bar of barNodes) {
+  const animation = bar.props.style?.animation ?? ''
+  if (spendShown) {
+    if (bar.props['data-bar-in'] === undefined || !/dsh-api-monitor-bar-in/.test(animation)) {
+      throw new Error('the spend chart value bars have no fade-in animation')
+    }
+  } else if (bar.props['data-bar-in'] !== undefined || animation !== '') {
+    throw new Error('only the spend chart bars should animate in')
+  }
+}
+if (spendShown && barNodes.length > 0) {
+  console.log(`[${lang}] spend bars fade in, e.g. ${barNodes[barNodes.length - 1].props.style.animation}`)
+}
+if (!/@keyframes dsh-api-monitor-bar-in/.test(styleSheetText)) {
+  throw new Error('the spend bar fade-in keyframes were not injected')
+}
+if (!/@keyframes dsh-api-monitor-outline-in/.test(styleSheetText) || !/\[data-hover-outline\][^{]*\{[^}]*animation:/.test(styleSheetText)) {
+  throw new Error('the hovered bar outline has no fade-in animation')
+}
 console.log(`[${lang}] hourly chart: 24 gray peak tracks + hover labels, e.g. ${hoverLabels[hoverLabels.length - 1]}`)
 
 // ---- 3c) quota-window rows wrap at the narrow panel width instead of scrolling sideways

@@ -64,7 +64,12 @@ used-% over the last 24 hours — draw a full-height rounded gray track behind
 every hour; the top of the track is the series peak (the caption names it) and
 the single-colour bar in front is that hour's value. Hover a column to see its
 hour and amount (e.g. `12-17 11:00 · Used 10%`, `12-17 11:00 · Spend ¥0.40`);
-hours without a sample read "No data yet".
+the hovered column gets a dashed rounded outline around its full height (the
+same cue as dsh-context's bar chart) that fades in over 160ms; hours without a
+sample read "No data yet". The spend chart's value bars rise from the baseline
+and fade in once, staggered left to right (`dsh-api-monitor-bar-in`); the
+used-% bars do not animate, and both motions are off under
+`prefers-reduced-motion`.
 
 `conversation.session.panel.section` exists only in the Chat view; global pages (dsh-context's Context Insights, Plugins, …) and other Conversation views such as Trajectory do not render it at all. To cover those, the plugin also registers a floating copy in the frame-wide `shell.overlay` seat: while the balance switch is on and the Session-panel section is not on screen, a floating card stays on the right instead of the switch being dropped. Global pages make room for it on the right through `html[data-dsh-api-monitor-dock]` (384px); the Collapse control in the card's title bar switches it off. Back on the Chat view the section returns to its place when the Session panel is open; if that panel was closed and the floating card was opened from a view without a panel seat, returning opens the Session panel in solo balance mode. On Trajectory and similar views the pill toggles the floating card directly.
 

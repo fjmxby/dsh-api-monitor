@@ -3,6 +3,16 @@
 Notable changes to **dsh-api-monitor**. Dates are YYYY-MM-DD.
 中文版：[CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## 1.1.16 — 2026-12-17
+
+- Hourly charts now draw a dashed rounded outline around the whole column
+  under the pointer (the same hover cue dsh-context's bar chart uses), on top
+  of the time · usage tooltip.
+- The spend chart's value bars rise and fade in once when the chart appears,
+  staggered from left to right like dsh-context's bars; the used-% chart's
+  bars stay still. Both motions are turned off under `prefers-reduced-motion`.
+- The hovered outline fades in over 160ms.
+
 ## 1.1.15 — 2026-12-17
 
 - The Session panel now has a × pinned to its top-right corner: one click turns

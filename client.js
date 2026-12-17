@@ -348,7 +348,14 @@ window.__ModuleLoader__.load({
         '[data-dsh-api-monitor-close] { position: fixed; z-index: 60; display: none; align-items: center; justify-content: center;' +
         ' width: 24px; height: 24px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent;' +
         ' color: var(--dsw-alias-label-secondary); cursor: pointer; line-height: 1; }\n' +
-        '[data-dsh-api-monitor-close]:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }'
+        '[data-dsh-api-monitor-close]:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }\n' +
+        // Chart motion, borrowed from dsh-context's own bar chart: the spend
+        // bars rise in from the baseline, and the hovered column's dashed
+        // outline fades in.
+        '@keyframes dsh-api-monitor-bar-in { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: scaleY(1); } }\n' +
+        '@keyframes dsh-api-monitor-outline-in { from { opacity: 0; } to { opacity: 1; } }\n' +
+        '[data-hover-outline] { animation: dsh-api-monitor-outline-in 160ms ease-out; }\n' +
+        '@media (prefers-reduced-motion: reduce) { [data-bar-in], [data-hover-outline] { animation: none !important; } }'
       document.head.appendChild(style)
       detailFocusStyle = style
     }
@@ -744,6 +751,7 @@ window.__ModuleLoader__.load({
         const barHeight = numeric && value > 0 ? Math.max(2, ratio * height) : 0
         const x = index * slotWidth + gap / 2
         const tipText = typeof props.labelFor === 'function' ? props.labelFor(index) : undefined
+        const radius = Math.min(3, usable / 2)
         bars.push(
           h(
             'g',
@@ -760,7 +768,7 @@ window.__ModuleLoader__.load({
               y: 0,
               width: usable,
               height,
-              rx: Math.min(3, usable / 2),
+              rx: radius,
               fill: 'var(--dsw-alias-border-l2)',
               opacity: numeric ? 0.55 : 0.25,
             }),
@@ -770,9 +778,38 @@ window.__ModuleLoader__.load({
                   y: height - barHeight,
                   width: usable,
                   height: barHeight,
-                  rx: Math.min(3, usable / 2),
+                  rx: radius,
                   fill: 'var(--dsw-alias-brand-primary)',
                   opacity: 0.9,
+                  // The spend chart's bars rise and fade in once, like the
+                  // Context chart's own columns; the track stays put.
+                  ...(props.animate === true
+                    ? {
+                        'data-bar-in': '',
+                        style: {
+                          transformOrigin: `${x + usable / 2}px ${height}px`,
+                          animation: `dsh-api-monitor-bar-in 350ms cubic-bezier(.4, 0, .2, 1) ${Math.min(index, 20) * 15}ms backwards`,
+                        },
+                      }
+                    : {}),
+                })
+              : null,
+            // Like the Context chart: the column under the pointer wears a
+            // dashed rounded outline that fades in, on top of the tooltip.
+            hover === index
+              ? h('rect', {
+                  'data-hover-outline': '',
+                  x: x + 0.5,
+                  y: 0.5,
+                  width: Math.max(1, usable - 1),
+                  height: Math.max(1, height - 1),
+                  rx: Math.max(0, radius - 0.5),
+                  fill: 'none',
+                  stroke: 'var(--dsw-alias-brand-primary)',
+                  strokeWidth: 1,
+                  strokeDasharray: '3 2.5',
+                  strokeLinecap: 'round',
+                  pointerEvents: 'none',
                 })
               : null,
           ),
@@ -1075,6 +1112,7 @@ window.__ModuleLoader__.load({
               h(TrendChart, {
                 values: hourly,
                 summary: `${t('spendChart')} · ${t('last7d')}`,
+                animate: true,
                 labelFor: (index) => {
                   const value = hourly[index]
                   const when = bucketTimeLabel(fetchedAt, index, hourly.length)
