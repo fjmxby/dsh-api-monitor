@@ -132,7 +132,7 @@ node test/client-render.mjs test/sample-money.json
 
 ## 发布到 GitHub
 
-当前仓库还没有配置 remote；`package.json` 里声明的仓库地址是 `https://github.com/fjmxby/dsh-api-monitor`。要放到 GitHub 上：
+插件已发布在 **https://github.com/fjmxby/dsh-api-monitor**（本仓库的 `main` 跟踪 `origin/main`，发布版本打了 `v1.1.17` 标签）。如果你想发布自己的副本或 fork：
 
 1. 在 GitHub 上新建一个**空的**仓库，名字用 `dsh-api-monitor`（不要勾 README、`.gitignore`、License，避免第一次推送冲突）。
 2. 添加 remote 并推送：

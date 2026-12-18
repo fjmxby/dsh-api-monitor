@@ -193,8 +193,9 @@ payload, never a secret. See [`test/README.md`](test/README.md).
 
 ## Publish to GitHub
 
-This checkout has no remote yet; the repository URL declared in `package.json`
-is `https://github.com/fjmxby/dsh-api-monitor`. To put the code there:
+The plugin lives at **https://github.com/fjmxby/dsh-api-monitor** (this
+checkout's `main` tracks `origin/main`, and the release is tagged `v1.1.17`).
+To publish your own copy or a fork:
 
 1. Create an **empty** repository named `dsh-api-monitor` on GitHub (no README,
    `.gitignore` or license, so the first push does not conflict).
