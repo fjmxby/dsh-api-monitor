@@ -6,6 +6,8 @@ A [DeepSeek Harness](https://github.com/deepseek-ai) (DSH) bundle that keeps the
 balance of the API behind your current model visible in the Session header, so a
 conversation never dies because an account quietly ran out.
 
+![The balance panel in the right-side Session panel](docs/screenshot-panel.png)
+
 The Session header gains a small pill with one figure:
 
 - `¥12.34` / `$99.24` for a provider that reports wallet amounts;

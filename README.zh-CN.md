@@ -4,6 +4,8 @@
 
 一个面向 [DeepSeek Harness](https://github.com/deepseek-ai)（DSH）的插件包：把当前模型所用 API 的余额常驻在会话头部，不必等到聊到一半才发现账户余额不足。
 
+![右侧会话面板里的余额面板](docs/screenshot-panel.png)
+
 会话头部会多出一个小胶囊，只显示一个数字：
 
 - 钱包类服务商显示 `¥12.34` / `$99.24`；
