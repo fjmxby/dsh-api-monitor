@@ -130,6 +130,30 @@ node test/client-render.mjs test/sample-money.json
 
 `node test/host-live.mjs auto` 会用本机凭据对真实端点跑完整 Host 流程——可选，只打印 payload，不打印密钥。详见 [test/README.zh-CN.md](test/README.zh-CN.md)。
 
+## 发布到 GitHub
+
+当前仓库还没有配置 remote；`package.json` 里声明的仓库地址是 `https://github.com/fjmxby/dsh-api-monitor`。要放到 GitHub 上：
+
+1. 在 GitHub 上新建一个**空的**仓库，名字用 `dsh-api-monitor`（不要勾 README、`.gitignore`、License，避免第一次推送冲突）。
+2. 添加 remote 并推送：
+
+   ```sh
+   git remote add origin https://github.com/<你的账号>/dsh-api-monitor.git
+   git push -u origin main
+   ```
+
+   不想用命令行可以用 GitHub Desktop：*Add* → *Add Existing Repository* 选中本文件夹，再点 *Publish repository*（想要公开就别勾 “Keep this code private”）。
+3. 可选，打一个版本标签：
+
+   ```sh
+   git tag v1.1.17
+   git push origin v1.1.17
+   ```
+
+每次推送 `main`（以及 PR）时，[`.github/workflows/test.yml`](.github/workflows/test.yml) 里的 GitHub Actions 会用 Node 22 跑 `npm test`。仓库公开后，插件可以直接从仓库安装：**插件 → 添加插件**，粘贴仓库地址即可。
+
+本包**没有**发布到 npm；只有以后决定发 npm 时才需要登录并 `npm publish`（先升版本号，在本目录执行）。不要把凭据提交上去：`node_modules`、`test/live-payload.json` 和日志文件都已在 `.gitignore` 中。
+
 ## 详细说明
 
 [docs/DETAIL.zh-CN.md](docs/DETAIL.zh-CN.md) 更详细地介绍面板、服务商解析、限制以及全部配置项。英文版见 [docs/DETAIL.md](docs/DETAIL.md)。版本变化见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)，测试覆盖范围见 [test/README.zh-CN.md](test/README.zh-CN.md)。

@@ -191,6 +191,40 @@ node test/client-render.mjs test/sample-money.json
 endpoints using this machine's credentials — optional, and it only prints the
 payload, never a secret. See [`test/README.md`](test/README.md).
 
+## Publish to GitHub
+
+This checkout has no remote yet; the repository URL declared in `package.json`
+is `https://github.com/fjmxby/dsh-api-monitor`. To put the code there:
+
+1. Create an **empty** repository named `dsh-api-monitor` on GitHub (no README,
+   `.gitignore` or license, so the first push does not conflict).
+2. Add it as the remote and push:
+
+   ```sh
+   git remote add origin https://github.com/<your-account>/dsh-api-monitor.git
+   git push -u origin main
+   ```
+
+   GitHub Desktop can do the same without a terminal: *Add* → *Add Existing
+   Repository* for this folder, then *Publish repository* (untick “Keep this
+   code private” for a public plugin).
+3. Optional release tag:
+
+   ```sh
+   git tag v1.1.17
+   git push origin v1.1.17
+   ```
+
+On every push to `main` (and on pull requests) the GitHub Actions workflow in
+[`.github/workflows/test.yml`](.github/workflows/test.yml) runs `npm test` on
+Node 22. Once the repository is public, the plugin installs straight from it:
+**Plugins → Add plugin** and paste the repository URL.
+
+The package is **not** published to npm; `npm publish` is only needed if you
+decide to publish it later (log in first, bump the version, then run it from
+this folder). Never commit credentials: `node_modules`, `test/live-payload.json`
+and log files are already ignored by `.gitignore`.
+
 ## 中文
 
 完整中文文档：[README.zh-CN.md](README.zh-CN.md)。面板与全部配置项的详细说明见
